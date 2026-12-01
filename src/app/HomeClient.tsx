@@ -412,7 +412,7 @@ export default function PageUltimeV15() {
                 "@type": "Hotel",
                 "@id": "https://hotels-toulon-mer.com/#voiles",
                 "name": "Hôtel-Rooftop Les Voiles",
-                "url": "https://hotels-toulon-mer.com/hotel-plage-mourillon",
+                "url": "https://hotels-toulon-mer.com/hotel-les-voiles-toulon",
                 "image": "https://hotels-toulon-mer.com/images/voiles.jpg",
                 "description": "Boutique-hôtel 3 étoiles intimiste niché au calme sur les hauteurs du Mourillon, à Toulon. Jardin secret, rooftop avec vue et accès aux plages.",
                 "telephone": "+33494413623",

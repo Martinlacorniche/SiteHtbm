@@ -25,6 +25,7 @@ import { ETABLISSEMENTS, RESEAUX, lienReservation } from "@/lib/site";
 const DECOUVRIR: Record<"fr" | "en", { href: string; libelle: string }[]> = {
   fr: [
     { href: "/hotel-bord-de-mer-toulon", libelle: "Hôtel bord de mer" },
+    { href: "/hotel-les-voiles-toulon", libelle: "Hôtel-Rooftop Les Voiles" },
     { href: "/hotel-plage-mourillon", libelle: "Hôtels plages du Mourillon" },
     { href: "/villa-les-voiles-toulon", libelle: "La Villa, privatisable" },
     { href: "/hotel-seminaire-toulon", libelle: "Séminaires & groupes" },

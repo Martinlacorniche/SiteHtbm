@@ -9,6 +9,7 @@ const STATIC_PATHS: { path: string; priority: number; changeFreq: MetadataRoute.
   { path: "/", priority: 1.0, changeFreq: "weekly" },
   { path: "/ou-dormir-a-toulon", priority: 0.9, changeFreq: "monthly" },
   { path: "/hotel-bord-de-mer-toulon", priority: 0.8, changeFreq: "monthly" },
+  { path: "/hotel-les-voiles-toulon", priority: 0.8, changeFreq: "monthly" },
   { path: "/hotel-plage-mourillon", priority: 0.8, changeFreq: "monthly" },
   { path: "/hotel-seminaire-toulon", priority: 0.8, changeFreq: "monthly" },
   { path: "/villa-les-voiles-toulon", priority: 0.8, changeFreq: "monthly" },

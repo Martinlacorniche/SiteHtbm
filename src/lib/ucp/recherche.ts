@@ -36,7 +36,7 @@ function fiches(): Fiche[] {
     {
       id: 'hotel',
       titre: 'L’Hôtel-Rooftop Les Voiles',
-      url: `${SITE_URL}/hotel-plage-mourillon`,
+      url: `${SITE_URL}/hotel-les-voiles-toulon`,
       texte: `${h.description} ${h.star_rating} étoiles, ${h.address}. `
         + `${h.location.notes} Les plages sont à environ ${h.location.beach_distance_m} mètres. `
         + `Téléphone ${h.phone}, ${h.email}.`,

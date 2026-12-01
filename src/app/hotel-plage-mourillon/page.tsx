@@ -67,7 +67,7 @@ export default function Page() {
             Hôtel-Rooftop Les Voiles – proche des plages et des criques
           </h2>
           <p>
-            L’Hôtel-Rooftop Les Voiles est un hôtel 3 étoiles intimiste situé sur les
+            L’<Link href="/hotel-les-voiles-toulon" className="text-sky-700 underline underline-offset-2">Hôtel-Rooftop Les Voiles</Link> est un hôtel 3 étoiles intimiste situé sur les
             hauteurs du Mourillon, dans un quartier résidentiel calme. Il se
             trouve à quelques minutes des plages et des criques, tout en offrant
             un environnement plus discret et reposant.

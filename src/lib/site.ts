@@ -142,7 +142,7 @@ export const ETABLISSEMENTS = [
     adresse: "124 rue Gubler, 83000 Toulon",
     telephone: "04 94 41 36 23",
     email: "contact-lesvoiles@htbm.fr",
-    page: "/hotel-plage-mourillon",
+    page: "/hotel-les-voiles-toulon",
   },
 ];
 

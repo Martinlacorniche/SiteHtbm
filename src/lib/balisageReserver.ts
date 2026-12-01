@@ -114,9 +114,9 @@ export async function prixAPartirDe(
  * se contredisent valent moins qu'une seule. */
 const VOILES = {
   '@type': 'Hotel',
-  '@id': `${SITE_URL}/hotel-plage-mourillon#hotel`,
+  '@id': `${SITE_URL}/hotel-les-voiles-toulon#hotel`,
   name: 'Hôtel-Rooftop Les Voiles',
-  url: `${SITE_URL}/hotel-plage-mourillon`,
+  url: `${SITE_URL}/hotel-les-voiles-toulon`,
   telephone: '+33494413623',
   email: 'contact-lesvoiles@htbm.fr',
   starRating: { '@type': 'Rating', ratingValue: '3' },
