@@ -53,6 +53,9 @@ export type Recit = {
   compris: { titre: string; items: { texte: string; absent?: boolean }[] };
   /** Les communs, en galerie. Une image du dépôt comme une image du PMS. */
   communs: { src: string; alt: string }[];
+  /** La visite en vidéo (room tour), verticale. Elle ne se charge qu'au clic :
+   *  le moteur ne paie rien tant qu'on ne la demande pas. */
+  video?: { src: string; poster: string } | null;
   /** La ligne d’arrivée et de départ du récapitulatif. Absente : la phrase par défaut
    *  (« arrivée autonome à partir de 15 h »), qui serait fausse ailleurs. */
   checkin?: string;
@@ -212,6 +215,7 @@ const TEXTES = (tel: string, telEn: string) => ({
     pdjVoir: "Voir le petit-déjeuner en vidéo", pdjLegende: "Le petit-déjeuner, ce matin au lever du soleil",
     galerieCompteur: (i: number, n: number) => `Photo ${i} sur ${n}`,
     galerieFermer: "Fermer",
+    video: "Visite en vidéo",
     galeriePrec: "Photo précédente",
     galerieSuiv: "Photo suivante",
     aideAvant: "Une question avant de réserver ?",
@@ -307,6 +311,7 @@ const TEXTES = (tel: string, telEn: string) => ({
     pdjVoir: "Watch breakfast", pdjLegende: "Breakfast this morning, at sunrise",
     galerieCompteur: (i: number, n: number) => `Photo ${i} of ${n}`,
     galerieFermer: "Close",
+    video: "Video tour",
     galeriePrec: "Previous photo",
     galerieSuiv: "Next photo",
     aideAvant: "A question before booking?",
@@ -705,6 +710,36 @@ const litDe = (): number | null => null;
  */
 type Photo = { src: string; alt?: string };
 
+/* La visite en vidéo, plein écran. Verticale (tournée au téléphone) : elle
+ * tient dans la hauteur, sur PC comme sur mobile. Le fichier ne se charge qu'à
+ * l'ouverture, et le son part avec — c'est un clic voulu. */
+function Visite({ video, titre, T, onFermer }: {
+  video: { src: string; poster: string };
+  titre: string;
+  T: ReturnType<typeof TEXTES>[Langue];
+  onFermer: () => void;
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onFermer(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onFermer]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={titre} onClick={onFermer}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/95 p-4">
+      <video
+        src={video.src} poster={video.poster} controls autoPlay playsInline preload="none"
+        onClick={(e) => e.stopPropagation()}
+        className="aspect-[9/16] max-h-[calc(100dvh-2rem)] max-w-full rounded-xl bg-black"
+      />
+      <button type="button" onClick={onFermer} aria-label={T.galerieFermer}
+        className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-cream transition-colors hover:bg-white/20">
+        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+  );
+}
+
 function Galerie({
   images, titre, debut, T, onFermer,
 }: {
@@ -853,12 +888,13 @@ function Galerie({
  * endroit, il repousserait les chambres d'un ecran entier. Il passe donc APRES
  * elles — meme bloc, deux emplacements, un seul jeu de textes. */
 function Maison({
-  recit, T, variante, onGalerie,
+  recit, T, variante, onGalerie, onVideo,
 }: {
   recit: Recit | null;
   T: ReturnType<typeof TEXTES>[Langue];
   variante: "colonne" | "suite";
   onGalerie: () => void;
+  onVideo: () => void;
 }) {
   // Le dos de la carte. Sur PC, la colonne ne defile pas : elle se retourne.
   const [dos, setDos] = useState(false);
@@ -920,24 +956,40 @@ function Maison({
    * un flux normal se resout a la hauteur minimale — la photo tombait a 110 px
    * de haut. On lui donne donc un rapport de 16/9 sous `lg`, et la place
    * restante au-dela. */
+  /* La visite en vidéo se pose sur la même photo, à droite du compteur : un
+   * second bouton, frère du premier (deux boutons ne s'imbriquent pas). */
   const photo = (enColonne: boolean) => recit.communs.length > 0 && (
-    <button
-      type="button"
-      onClick={onGalerie}
-      aria-label={T.galerieOuvrir(recit.communs.length)}
+    <div
       className={[
-        "group relative mt-4 w-full overflow-hidden rounded-xl bg-[#f0ece4]",
+        "relative mt-4 w-full overflow-hidden rounded-xl bg-[#f0ece4]",
         enColonne ? "min-h-[110px] flex-1" : "aspect-[16/9]",
       ].join(" ")}
     >
-      <Image
-        src={recit.communs[0].src} alt={recit.communs[0].alt} fill sizes="(min-width: 1024px) 340px, 100vw"
-        className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-      />
-      <span className="absolute bottom-2 left-2 rounded-full bg-navy-deep/80 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur-sm">
-        {T.galerieOuvrir(recit.communs.length)}
-      </span>
-    </button>
+      <button
+        type="button"
+        onClick={onGalerie}
+        aria-label={T.galerieOuvrir(recit.communs.length)}
+        className="group absolute inset-0"
+      >
+        <Image
+          src={recit.communs[0].src} alt={recit.communs[0].alt} fill sizes="(min-width: 1024px) 340px, 100vw"
+          className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+        />
+        <span className="absolute bottom-2 left-2 rounded-full bg-navy-deep/80 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur-sm">
+          {T.galerieOuvrir(recit.communs.length)}
+        </span>
+      </button>
+      {recit.video && (
+        <button
+          type="button"
+          onClick={onVideo}
+          className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-full bg-navy-deep/80 py-1 pl-2 pr-2.5 text-[11px] font-semibold text-cream backdrop-blur-sm transition-colors hover:bg-navy-deep"
+        >
+          <svg aria-hidden viewBox="0 0 24 24" className="h-3 w-3" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+          {T.video}
+        </button>
+      )}
+    </div>
   );
 
   /* Les trois phrases de la maison, et la liste de ce que le sejour comprend.
@@ -2095,7 +2147,7 @@ export default function ReserverClient(
             );
           })()}
 
-          <Maison recit={recit} T={T} variante="colonne" onGalerie={() => setGalerie("hotel")} />
+          <Maison recit={recit} T={T} variante="colonne" onGalerie={() => setGalerie("hotel")} onVideo={() => setGalerie("video")} />
         </section>
 
         {/* ── Colonne 2 · Nos chambres ────────────────────────────────────── */}
@@ -2477,7 +2529,7 @@ export default function ReserverClient(
 
           </div>
 
-          <Maison recit={recit} T={T} variante="suite" onGalerie={() => setGalerie("hotel")} />
+          <Maison recit={recit} T={T} variante="suite" onGalerie={() => setGalerie("hotel")} onVideo={() => setGalerie("video")} />
         </section>
 
         {/* ── Colonne 3 · Votre séjour ────────────────────────────────────── */}
@@ -2880,7 +2932,11 @@ export default function ReserverClient(
         />
       )}
 
-      {galerie && galerie !== "hotel" && photosDe(contenu, galerie, categories.get(galerie), "").length > 0 && (
+      {galerie === "video" && recit?.video && (
+        <Visite video={recit.video} titre={recit.titre} T={T} onFermer={() => setGalerie(null)} />
+      )}
+
+      {galerie && galerie !== "hotel" && galerie !== "video" && photosDe(contenu, galerie, categories.get(galerie), "").length > 0 && (
         <Galerie
           images={photosDe(contenu, galerie, categories.get(galerie), nomChambre(contenu, galerie, categories.get(galerie), langue))}
           titre={nomChambre(contenu, galerie, categories.get(galerie), langue)}
