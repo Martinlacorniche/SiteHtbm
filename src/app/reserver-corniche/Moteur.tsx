@@ -710,9 +710,11 @@ const litDe = (): number | null => null;
  */
 type Photo = { src: string; alt?: string };
 
-/* La visite en vidéo, plein écran. Verticale (tournée au téléphone) : elle
- * tient dans la hauteur, sur PC comme sur mobile. Le fichier ne se charge qu'à
- * l'ouverture, et le son part avec — c'est un clic voulu. */
+/* La visite en vidéo, plein écran. Même cadre que la galerie des photos
+ * (fond plein, titre à gauche, fermeture à droite, l'image arrondie au
+ * centre) : trois visionneuses de trois styles, c'était une de trop
+ * (Martin, 01/12/2026). Verticale, elle tient dans la hauteur ; le fichier
+ * ne se charge qu'à l'ouverture, et le son part avec — un clic voulu. */
 function Visite({ video, titre, T, onFermer }: {
   video: { src: string; poster: string };
   titre: string;
@@ -722,20 +724,40 @@ function Visite({ video, titre, T, onFermer }: {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onFermer(); };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = avant; };
   }, [onFermer]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={titre} onClick={onFermer}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/95 p-4">
-      <video
-        src={video.src} poster={video.poster} controls autoPlay playsInline preload="none"
-        onClick={(e) => e.stopPropagation()}
-        className="aspect-[9/16] max-h-[calc(100dvh-2rem)] max-w-full rounded-xl bg-black"
-      />
-      <button type="button" onClick={onFermer} aria-label={T.galerieFermer}
-        className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-cream transition-colors hover:bg-white/20">
-        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
+    <div
+      role="dialog" aria-modal="true" aria-label={T.video}
+      className="fixed inset-0 z-[70] flex flex-col bg-[#0c1419] text-white"
+      style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div className="mx-auto flex h-full w-full max-w-5xl flex-col">
+        <div className="flex shrink-0 items-center gap-3 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-serif text-[18px] leading-tight sm:text-xl">{T.video}</p>
+            <p className="truncate text-[12px] text-white/60">{titre}</p>
+          </div>
+          <button
+            type="button" onClick={onFermer} aria-label={T.galerieFermer}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute inset-0 flex items-center justify-center px-3 pb-4 pt-2 sm:px-16">
+            <video
+              src={video.src} poster={video.poster} controls autoPlay playsInline preload="none"
+              className="aspect-[9/16] max-h-full max-w-full rounded-2xl bg-black shadow-[0_18px_50px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

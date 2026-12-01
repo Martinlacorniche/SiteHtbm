@@ -41,7 +41,7 @@ function Sources() {
   );
 }
 
-/** La vidéo en grand, verticale, centrée ; un clic n'importe où ou Échap la referme. */
+/** La vidéo en grand, verticale, centrée ; la croix, un clic à côté ou Échap la referme. */
 export function VideoPetitDejGrand({ ouvert, onFermer, legende }: { ouvert: boolean; onFermer: () => void; legende: string }) {
   useEffect(() => {
     if (!ouvert) return;
@@ -54,18 +54,32 @@ export function VideoPetitDejGrand({ ouvert, onFermer, legende }: { ouvert: bool
     return () => { window.removeEventListener("keydown", k, true); document.body.style.overflow = avant; };
   }, [ouvert, onFermer]);
   if (!ouvert || typeof document === "undefined") return null;
+  /* Le cadre de la galerie des photos et de la visite en vidéo : fond plein, la légende en titre à
+   * gauche, la fermeture à droite, la vidéo arrondie au centre — trois visionneuses de trois styles,
+   * c'était une de trop (Martin, 01/12/2026). Au-dessus du paiement (z-400), qu'elle peut couvrir. */
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={legende} onClick={onFermer}
-      className="fixed inset-0 z-[400] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <figure className="relative" onClick={(e) => e.stopPropagation()}>
-        <video autoPlay muted loop playsInline poster={VIDEO_PDJ.affiche}
-          className="max-h-[82vh] w-auto max-w-[92vw] rounded-2xl shadow-2xl" style={{ aspectRatio: "9 / 16" }}>
-          <Sources />
-        </video>
-        <figcaption className="mt-3 text-center text-[13px] text-white/80">{legende}</figcaption>
-        <button type="button" onClick={onFermer} aria-label="Fermer"
-          className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/50 text-lg text-white hover:bg-black/70">×</button>
-      </figure>
+    <div role="dialog" aria-modal="true" aria-label={legende}
+      className="fixed inset-0 z-[400] flex flex-col bg-[#0c1419] text-white"
+      style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="mx-auto flex h-full w-full max-w-5xl flex-col">
+        <div className="flex shrink-0 items-center gap-3 px-4 py-3">
+          <p className="min-w-0 flex-1 truncate font-serif text-[18px] leading-tight sm:text-xl">{legende}</p>
+          <button type="button" onClick={onFermer} aria-label="Fermer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="relative min-h-0 flex-1" onClick={onFermer}>
+          <div className="absolute inset-0 flex items-center justify-center px-3 pb-4 pt-2 sm:px-16">
+            <video autoPlay muted loop playsInline poster={VIDEO_PDJ.affiche} onClick={(e) => e.stopPropagation()}
+              className="aspect-[9/16] max-h-full max-w-full rounded-2xl shadow-[0_18px_50px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
+              <Sources />
+            </video>
+          </div>
+        </div>
+      </div>
     </div>,
     document.body,
   );
