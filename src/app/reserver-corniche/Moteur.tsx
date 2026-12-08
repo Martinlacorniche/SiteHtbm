@@ -11,6 +11,7 @@ import Paiement, { type SejourAPayer } from "./Paiement";
 import { VoirPetitDej } from "./VideoPetitDej";
 import { jalon } from "@/lib/moteurNwh/mesure";
 import { reprendreVente } from "@/lib/moteurNwh/reprise3ds";
+import { demanderEnCours, oublierVenteGardee, venteGardee } from "@/lib/moteurNwh/venteEnCours";
 import { lireRecherche } from "@/lib/moteurNwh/lienReserver";
 import {
   PanneauRooftop, TableConfirmee, useSoirsRooftop, prendreTable, heureLisible,
@@ -206,6 +207,11 @@ const TEXTES = (tel: string, telEn: string) => ({
     repriseEchecTitre: "Un dernier pas nous manque",
     repriseEchec: `Votre banque a bien confirmé, mais nous n'avons pas pu terminer la réservation ici. Appelez-nous au ${tel} : nous la bouclons en deux minutes, rien n'a été débité.`,
     repriseFermer: "Fermer",
+    enAttente: (ch: string, du: string, au: string) => `Votre réservation ${ch}, du ${du} au ${au}, est en attente de paiement.`,
+    enAttenteReprendre: "Reprendre",
+    enAttenteAnnuler: "Annuler",
+    enAttenteExpiree: "Cette réservation n’a pas été payée à temps : elle est annulée.",
+    enAttenteAnnulee: "Réservation annulée.",
     paiementSecuriseAide:
       "Votre carte est saisie chez notre prestataire de paiement : elle ne transite pas par ce site.",
     couchages: (n: number) => (n <= 1 ? "1 personne" : `${n} personnes`),
@@ -302,6 +308,11 @@ const TEXTES = (tel: string, telEn: string) => ({
     repriseEchecTitre: "One last step is missing",
     repriseEchec: `Your bank confirmed, but we couldn't complete the booking here. Call us on ${telEn} and we'll finish it in two minutes — nothing has been charged.`,
     repriseFermer: "Close",
+    enAttente: (ch: string, du: string, au: string) => `Your booking ${ch}, ${du} to ${au}, is awaiting payment.`,
+    enAttenteReprendre: "Resume",
+    enAttenteAnnuler: "Cancel",
+    enAttenteExpiree: "This booking was not paid in time: it has been cancelled.",
+    enAttenteAnnulee: "Booking cancelled.",
     paiementSecuriseAide:
       "Your card is entered directly with our payment provider — it never passes through this site.",
     couchages: (n: number) => (n <= 1 ? "1 guest" : `${n} guests`),
@@ -1375,6 +1386,11 @@ export default function ReserverClient(
   /* HotSoft : ce que dit le retour de Stripe quand la réservation n'est pas faite (abandon, refus 3-D
      Secure, confirmation qui tarde). Sans lui, l'écran d'échec parlerait d'une banque qui a confirmé. */
   const [motVente, setMotVente] = useState<{ titre: string; texte: string } | null>(null);
+  /* LA VENTE EN ATTENTE DE CE NAVIGATEUR (incident du 08/12/2026) : le client a perdu la page Stripe, son option
+     tient la chambre. Le bandeau lui propose de reprendre ou d'annuler ; une nouvelle recherche l'annule d'abord. */
+  const [enAttente, setEnAttente] = useState<
+    { chambres: string; arrivee: string; depart: string; etat: "ouvert" | "envoi" | "expiree" | "annulee" } | null
+  >(null);
 
   const nuits = nuitsEntre(arrivee, depart);
   const adultes = voyage ? adultesDe(voyage) : 2;
@@ -1466,11 +1482,47 @@ export default function ReserverClient(
     }
   }, [langue, voyage]);
 
+  /* Annule la vente en attente de ce navigateur, s'il en a une : sa propre option ne doit pas lui cacher la chambre.
+     Attendu AVANT de chercher — la dispo se calcule chambre rendue. Un échec ne bloque pas la recherche. */
+  const libererEnAttente = useCallback(async () => {
+    const g = venteGardee(hotel);
+    if (!g) return;
+    oublierVenteGardee(hotel);
+    await demanderEnCours(g, "annuler");
+  }, [hotel]);
+
+  /* Une recherche voulue par le client (bouton, occupation) : la vente en attente s'annule d'abord. */
+  const relancer = useCallback(async (q: { arrivee: string; depart: string; adultes: number }) => {
+    if (venteGardee(hotel)) { setChargement(true); await libererEnAttente(); }
+    setEnAttente((e) => (e?.etat === "ouvert" || e?.etat === "envoi" ? null : e));
+    return lancer(q);
+  }, [hotel, lancer, libererEnAttente]);
+
   const chercher = useCallback((pax: number) => {
     defilerApres.current = true;
     setCalendrierOuvert(false);
-    return lancer({ arrivee, depart, adultes: pax });
-  }, [lancer, arrivee, depart]);
+    return relancer({ arrivee, depart, adultes: pax });
+  }, [relancer, arrivee, depart]);
+
+  const reprendreEnAttente = async () => {
+    const g = venteGardee(hotel);
+    if (!g || enAttente?.etat === "envoi") return;
+    setEnAttente((e) => (e ? { ...e, etat: "envoi" } : e));
+    const r = await demanderEnCours(g, "reprendre");
+    if (typeof r?.redirection === "string") { window.location.href = r.redirection; return; }
+    /* Plus reprenable (payée trop tard, annulée par la veille) : la chambre est rendue, on remet les prix à jour. */
+    oublierVenteGardee(hotel);
+    setEnAttente((e) => (e ? { ...e, etat: "expiree" } : e));
+    if (cherche) void lancer({ arrivee: cherche.a, depart: cherche.d, adultes: cherche.pax });
+  };
+
+  const annulerEnAttente = async () => {
+    if (enAttente?.etat === "envoi") return;
+    setEnAttente((e) => (e ? { ...e, etat: "envoi" } : e));
+    await libererEnAttente();
+    setEnAttente((e) => (e ? { ...e, etat: "annulee" } : e));
+    if (cherche) void lancer({ arrivee: cherche.a, depart: cherche.d, adultes: cherche.pax });
+  };
 
   // Sur mobile les trois colonnes sont empilées : les chambres apparaissent
   // sous le calendrier, hors écran. Sans ce défilement, le client tape « Voir
@@ -1514,6 +1566,24 @@ export default function ReserverClient(
        l'état de la vente au serveur — le paramètre ne prouve rien, c'est le webhook qui confirme. Le
        webhook peut avoir quelques secondes de retard : on relit jusqu'à vingt secondes. */
     const venteId = p.get("vente");
+    /* La vente gardée par ce navigateur : un retour de Stripe la clôt (payée, abandonnée — la page le dit) ; sinon
+       on demande à NWH si elle attend encore son paiement, et le bandeau propose de la reprendre. */
+    const gardee = venteGardee(hotel);
+    if (gardee && venteId) oublierVenteGardee(hotel);
+    else if (gardee) {
+      void demanderEnCours(gardee, "lire").then((r) => {
+        if (!r) return; /* muet : on ne sait pas, on ne montre rien */
+        if (!r.enCours) { oublierVenteGardee(hotel); return; }
+        /* Une page morte qui ne se rouvre pas d'ici : la vente s'abandonne, sans rien dire. */
+        if (r.reprenable === false) { void libererEnAttente(); return; }
+        setEnAttente({
+          chambres: gardee.chambres,
+          arrivee: typeof r.arrivee === "string" ? r.arrivee : gardee.arrivee,
+          depart: typeof r.depart === "string" ? r.depart : gardee.depart,
+          etat: "ouvert",
+        });
+      });
+    }
     if (venteId && /^[0-9a-f-]{36}$/i.test(venteId)) {
       const abandon = p.get("abandon") === "1";
       window.history.replaceState({}, "", window.location.pathname);
@@ -1831,6 +1901,7 @@ export default function ReserverClient(
       })),
       arrivee,
       depart,
+      chambres: nomsChambres,
       resume: [
         nomsChambres,
         libelleTarif(tarif, groupes, langue, T),
@@ -1987,6 +2058,36 @@ export default function ReserverClient(
             )}
           </div>
         )}
+        {/* La réservation que ce navigateur a laissée en attente de paiement (08/12/2026). Une ligne, deux gestes. */}
+        {enAttente && (
+          <div role="status" className="mx-auto mt-2.5 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-2.5 text-[14px] text-navy shadow-[0_2px_20px_rgba(0,78,124,0.07)]">
+            {enAttente.etat === "expiree" || enAttente.etat === "annulee" ? (
+              <span>{enAttente.etat === "expiree" ? T.enAttenteExpiree : T.enAttenteAnnulee}</span>
+            ) : (
+              <>
+                <span>{T.enAttente(enAttente.chambres, joli(enAttente.arrivee, langue), joli(enAttente.depart, langue))}</span>
+                <span className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void reprendreEnAttente()}
+                    disabled={enAttente.etat === "envoi"}
+                    className="rounded-full bg-gold px-4 py-1.5 text-[13.5px] font-bold text-navy-deep hover:brightness-105 disabled:opacity-60"
+                  >
+                    {T.enAttenteReprendre}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void annulerEnAttente()}
+                    disabled={enAttente.etat === "envoi"}
+                    className="text-[13.5px] font-semibold text-navy underline-offset-2 hover:underline disabled:opacity-60"
+                  >
+                    {T.enAttenteAnnuler}
+                  </button>
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </header>
 
       <div data-zone="scene" className="mx-auto grid w-full max-w-[1600px] gap-3 px-4 pt-2 pb-3 lg:gap-5 lg:px-6 lg:pt-3 lg:pb-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[340px_minmax(0,1fr)_320px]">
@@ -2085,7 +2186,7 @@ export default function ReserverClient(
                     if (voyage === v) return;
                     pulse();
                     setVoyage(v);
-                    void lancer({ arrivee, depart, adultes: adultesDe(v) });
+                    void relancer({ arrivee, depart, adultes: adultesDe(v) });
                   }}
                   aria-pressed={voyage === v}
                   className={[

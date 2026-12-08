@@ -9,6 +9,7 @@ import {
 import type { ConfigMoteur } from "@/lib/moteurNwh/mews";
 import { poserVente } from "@/lib/moteurNwh/reprise3ds";
 import { jalon } from "@/lib/moteurNwh/mesure";
+import { garderVente, nouvelleCleEcran, venteGardee } from "@/lib/moteurNwh/venteEnCours";
 
 /* L'écran de règlement — DEUX CHEMINS, un par tarif.
  *
@@ -204,6 +205,8 @@ export type SejourAPayer = {
   depart: string;
   /** Ce que le client va lire : nom de la chambre, tarif, nuits. */
   resume: string;
+  /** Les chambres seules (« Classique », « Confort ×2 ») : le bandeau d'une vente en attente les nomme. */
+  chambres?: string;
   /** Le total, formaté dans la langue de la page. */
   totalFormate: string;
   /** Ce qui va arriver à la carte, en une phrase — calculé depuis le groupe
@@ -239,6 +242,8 @@ export default function Paiement({
   onReserve: (resa: { groupeId: string; numeros: string[]; client: Client }) => void;
 }) {
   const T = TEXTES(telHotel, telInternational(telHotel))[langue];
+  /* Cet écran-ci : la vente qu'il a lui-même ouverte n'est pas « la précédente » (voir `venteEnCours.ts`). */
+  const cleEcran = useRef(nouvelleCleEcran());
 
   /* 🔑 LES CHAMPS DE CARTE DE MEWS (PciProxy, Mews Payments Checkout) N'EXISTENT QUE CHEZ MEWS. Quand le moteur
    * est servi par notre propre Distributor (HotSoft, lessclic, démonstration), il n'y a rien à tokeniser ici :
@@ -523,12 +528,16 @@ export default function Paiement({
     if (!coordonneesOk) { setErreur(prenom.trim() && nom.trim() ? T.emailInvalide : T.champsManquants); return; }
     enCours.current = true;
     setEnvoi(true);
+    const precedente = venteGardee(hotel);
     try {
       const r = await fetch("/api/corniche/reserver", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hotel, langue, client: client(),
+          /* La vente en attente de ce navigateur : NWH l'annule avant de poser les nouvelles options, pour que sa
+           * propre option ne cache plus la chambre au client. Pas celle de CET écran : c'est un second clic. */
+          ...(precedente && precedente.cle !== cleEcran.current ? { venteEnCours: precedente.jeton } : {}),
           sejour: {
             lignes: sejour.lignes, arrivee: sejour.arrivee, depart: sejour.depart,
             notes: motHotel.trim() || undefined,
@@ -547,7 +556,18 @@ export default function Paiement({
        * (`src/app/reserver/Paiement.tsx`) : coordonnées valides, chambre tenue, départ vers la page
        * Stripe où la carte se tape. Ce qui s'y passe ensuite se lit au retour (`?vente=`) : confirmée,
        * refusée (`3ds_echec`), ou abandon. Rien du client dans le jalon. */
-      if (r.ok && typeof j?.redirection === "string") { jalon(maison, "carte"); window.location.href = j.redirection; return; }
+      if (r.ok && typeof j?.redirection === "string") {
+        jalon(maison, "carte");
+        /* Le navigateur garde la vente : s'il perd la page Stripe, il la retrouve en revenant (reprendre / annuler). */
+        if (typeof j?.jeton === "string") {
+          garderVente(hotel, {
+            hotel, jeton: j.jeton, cle: cleEcran.current, chambres: sejour.chambres ?? sejour.resume,
+            arrivee: sejour.arrivee, depart: sejour.depart,
+          });
+        }
+        window.location.href = j.redirection;
+        return;
+      }
       if (!r.ok || !j?.termine) {
         /* Le message du serveur quand il en a un : lui seul sait POURQUOI. */
         setErreur(typeof j?.message === "string" ? j.message : T.echec);

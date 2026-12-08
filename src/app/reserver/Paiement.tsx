@@ -7,6 +7,7 @@ import {
 import { poserVente } from "@/lib/reprise3ds";
 import { versLessclic, type MoteurNwhVoiles } from "@/lib/moteurVoiles";
 import { jalon } from "@/lib/mesure";
+import { garderVente, venteGardee } from "@/lib/moteurNwh/venteEnCours";
 
 /* L'écran de règlement — DEUX CHEMINS, un par tarif.
  *
@@ -195,6 +196,8 @@ export type SejourAPayer = {
   depart: string;
   /** Ce que le client va lire : nom de la chambre, tarif, nuits. */
   resume: string;
+  /** Les chambres seules (« Classique », « Confort ×2 ») : le bandeau d'une vente en attente les nomme. */
+  chambres?: string;
   /** Le total, formaté dans la langue de la page. */
   totalFormate: string;
   /** Ce qui va arriver à la carte, en une phrase — calculé depuis le groupe
@@ -504,12 +507,16 @@ export default function Paiement({
     if (!coordonneesOk) { setErreur(prenom.trim() && nom.trim() ? T.emailInvalide : T.champsManquants); return; }
     enCours.current = true;
     setEnvoi(true);
+    /* La vente en attente de ce navigateur (incident du 08/12/2026) : NWH l'abandonne avant d'ouvrir la nouvelle, pour
+     * que sa propre option ne cache plus la chambre. Pas celle de CET écran (même `cle`) : c'est un rejeu. */
+    const precedente = venteGardee("voiles");
     try {
       const r = await fetch("/api/corniche/reserver", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hotel: moteur.hotel, langue, client: client(), cle: cle.current,
+          ...(precedente && precedente.cle !== cle.current ? { venteEnCours: precedente.jeton } : {}),
           sejour: {
             lignes: sejour.lignes.map((l) => ({ ...l, categorieId: versLessclic(moteur, l.categorieId) })),
             arrivee: sejour.arrivee, depart: sejour.depart,
@@ -526,6 +533,13 @@ export default function Paiement({
         setEtape(T.versBanque);
         jalon("carte");
         avantBanque?.(client());
+        /* Le navigateur garde la vente : s'il perd la page Stripe, il la retrouve en revenant (reprendre / annuler). */
+        if (typeof j?.jeton === "string") {
+          garderVente("voiles", {
+            hotel: moteur.hotel, jeton: j.jeton, cle: cle.current, chambres: sejour.chambres ?? sejour.resume,
+            arrivee: sejour.arrivee, depart: sejour.depart,
+          });
+        }
         window.location.href = j.redirection;
         return;
       }
