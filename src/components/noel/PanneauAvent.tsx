@@ -1,7 +1,8 @@
 "use client";
 
-// LE PANNEAU DU CADEAU DU JOUR (Martin, 10/12/2026) : le paquet s'ouvre (ruban, couvercle, un éclat), la
-// mini-mosaïque sort, puis le client tente sa chance avec son nom et sa chambre — vérifiés chez NWH — et choisit
+// LE PANNEAU DU CADEAU DU JOUR (Martin, 10/12/2026) : le paquet s'ouvre (couvercle, étincelles) sur un point
+// d'interrogation doré — 🔑 LE CADEAU NE SE RÉVÈLE PAS : ni nom, ni dessin, ni description, ni le jour même, ni après,
+// ni au perdant. Seul le gagnant le découvre, dans son mail ou sous le sapin. Puis le client tente sa chance avec son nom et sa chambre — vérifiés chez NWH — et choisit
 // d'apprendre le résultat par mail ou sous le sapin. Feuille du bas plein écran sur téléphone, carte centrée
 // ailleurs ; Échap, le voile ou la croix la referment. Pas de fenêtre du navigateur.
 
@@ -9,30 +10,35 @@ import { useEffect, useState } from "react";
 import { useModale } from "@/hooks/useModale";
 import { NUIT, OR, jourChiffre, jourLong, type Noel } from "./useNoel";
 
-function MiniSvg({ grille, palette, taille }: { grille: string[]; palette: Record<string, string>; taille: number }) {
-  const w = Math.max(...grille.map((r) => r.length)), h = grille.length;
-  const c = taille / Math.max(w, h);
-  return (
-    <svg width={w * c} height={h * c} viewBox={`0 0 ${w} ${h}`} aria-hidden>
-      {grille.flatMap((r, y) => [...r].map((k, x) => palette[k]
-        ? <rect key={`${x}-${y}`} x={x + 0.06} y={y + 0.06} width={0.88} height={0.88} rx={0.12} fill={palette[k]} />
-        : null))}
-    </svg>
-  );
-}
-
 function GrandPaquet({ jour, ouvert }: { jour: number; ouvert: boolean }) {
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
       <g className={ouvert ? "couvercle-part" : ""} style={{ transformOrigin: "50px 30px" }}>
         <path d="M50 26 C40 8 24 12 30 22 C34 28 44 27 50 26 C56 27 66 28 70 22 C76 12 60 8 50 26Z" fill={OR} className={ouvert ? "" : "noeud"} style={{ transformOrigin: "50px 26px" }} />
-        <rect x="14" y="26" width="72" height="16" rx="3" fill="#b8312a" />
+        <rect x="14" y="26" width="72" height="16" rx="3" fill="#0b4d74" stroke={OR} strokeWidth=".8" />
         <rect x="45" y="26" width="10" height="16" fill={OR} />
       </g>
-      <rect x="18" y="42" width="64" height="48" rx="3" fill="#b8312a" />
+      <rect x="18" y="42" width="64" height="48" rx="3" fill="#0b4d74" stroke={OR} strokeWidth=".8" />
       <rect x="45" y="42" width="10" height="48" fill={OR} />
-      {!ouvert && <text x="50" y="74" textAnchor="middle" fontSize="20" fontFamily="Georgia, serif" fill="#fff">{jour}</text>}
+      {!ouvert && <text x="31" y="72" textAnchor="middle" fontSize="16" fontFamily="Georgia, serif" fill="#f3dfae">{jour}</text>}
     </svg>
+  );
+}
+
+/** Les étincelles de l'ouverture : des petites étoiles d'or qui fusent du paquet et s'éteignent. */
+function Etincelles() {
+  return (
+    <span aria-hidden>
+      {Array.from({ length: 14 }, (_, i) => {
+        const a = (i / 14) * Math.PI * 2 - Math.PI / 2, d = 70 + (i % 3) * 26;
+        return (
+          <svg key={i} viewBox="0 0 10 10" className="etincelle"
+            style={{ ["--x" as string]: `${Math.cos(a) * d}px`, ["--y" as string]: `${Math.sin(a) * d - 20}px`, ["--d" as string]: `${0.3 + (i % 4) * 0.06}s` }}>
+            <path d="M5 0 L6.1 3.9 L10 5 L6.1 6.1 L5 10 L3.9 6.1 L0 5 L3.9 3.9Z" fill={i % 2 ? "#fff6dc" : "#dcc07e"} />
+          </svg>
+        );
+      })}
+    </span>
   );
 }
 
@@ -106,20 +112,19 @@ export function PanneauAvent({ noel }: { noel: Noel }) {
               <button type="button" onClick={() => setPaquetOuvert(true)} disabled={paquetOuvert}
                 aria-label={paquetOuvert ? `Cadeau du ${jourLong(duJour.jour)} ouvert` : `Ouvrir le cadeau du ${jourLong(duJour.jour)}`}
                 className={`relative mt-10 h-44 w-44 ${paquetOuvert ? "" : "paquet-a-ouvrir cursor-pointer"}`}>
-                {/* La mosaïque sort du paquet : derrière la boîte, elle monte au-dessus d'elle. */}
-                <div className={`absolute inset-x-0 -top-10 z-0 flex h-[96px] items-end justify-center ${paquetOuvert ? "mini-sort" : "opacity-0"}`}>
-                  {duJour.mini && <MiniSvg grille={duJour.mini.grille} palette={e.palette} taille={92} />}
+                {/* Ce qui sort du paquet : un point d'interrogation doré, jamais le cadeau. */}
+                <div className={`absolute inset-x-0 -top-12 z-0 flex h-[100px] items-end justify-center ${paquetOuvert ? "mystere-sort" : "opacity-0"}`}>
+                  <span className="mystere font-serif text-[88px] leading-none" style={{ color: "#f3dfae" }}>?</span>
                 </div>
                 <div className="relative z-10 h-full w-full"><GrandPaquet jour={jourChiffre(duJour.jour)} ouvert={paquetOuvert} /></div>
-                {paquetOuvert && <span aria-hidden className="eclat" />}
+                {paquetOuvert && <Etincelles />}
               </button>
               {!paquetOuvert ? (
                 <p className="mt-3 text-white/80">Le cadeau du {jourLong(duJour.jour)} vous attend.</p>
-              ) : duJour.mini && (
+              ) : (
                 <div className="apparait mt-3 max-w-sm text-center">
-                  <div className="font-serif text-2xl" style={{ color: "#f3dfae" }}>{duJour.mini.titre}</div>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-white/80">{duJour.mini.description}</p>
-                  <p className="mt-2 text-sm text-white/60">Une mini-mosaïque à assembler vous-même, carreau par carreau.</p>
+                  <div className="font-serif text-2xl" style={{ color: "#f3dfae" }}>Une surprise&nbsp;!</div>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-white/80">Le père Noël garde le secret : seul le gagnant découvrira ce que cache ce paquet.</p>
                 </div>
               )}
             </div>
@@ -132,7 +137,12 @@ export function PanneauAvent({ noel }: { noel: Noel }) {
               {dejaJoue ? (
                 <div className="text-center">
                   <div className="font-serif text-xl">C’est noté&nbsp;!</div>
-                  <p className="mt-1 text-white/80">Le père Noël passe à minuit. Revenez demain pour le prochain cadeau.</p>
+                  <p className="mt-1 text-white/80">Le père Noël passe ce soir à 23&nbsp;h&nbsp;59. Revenez demain pour le prochain cadeau.</p>
+                </div>
+              ) : e.cloture ? (
+                <div className="text-center">
+                  <div className="font-serif text-xl">Le père Noël est déjà passé ce soir</div>
+                  <p className="mt-1 text-white/80">Revenez demain pour le prochain cadeau&nbsp;!</p>
                 </div>
               ) : (
                 <form onSubmit={(ev) => { ev.preventDefault(); void participer(); }} className="space-y-3">
@@ -172,8 +182,8 @@ export function PanneauAvent({ noel }: { noel: Noel }) {
               <p><strong className="text-white/90">Organisateur.</strong> {e.hotel}, pour ses clients.</p>
               <p><strong className="text-white/90">Dates.</strong> Du {jourLong(e.debut)} au {jourLong(e.fin)} : un cadeau à ouvrir chaque jour.</p>
               <p><strong className="text-white/90">Qui peut jouer.</strong> Les clients présents à l’hôtel le jour de leur participation. Le nom et le numéro de chambre sont vérifiés auprès de la réception. Une participation par chambre et par jour.</p>
-              <p><strong className="text-white/90">Lot.</strong> Chaque jour, la mini-mosaïque que montre le cadeau du jour, à assembler soi-même. Elle n’est ni échangeable, ni remboursable.</p>
-              <p><strong className="text-white/90">Tirage.</strong> Chaque nuit à minuit, un gagnant est tiré au sort, automatiquement, parmi les participations du jour.</p>
+              <p><strong className="text-white/90">Lot.</strong> Chaque jour, une mini-mosaïque différente, à assembler soi-même. Elle reste une surprise jusqu’au tirage : seul le gagnant la découvre. Elle n’est ni échangeable, ni remboursable.</p>
+              <p><strong className="text-white/90">Tirage.</strong> Chaque soir à 23&nbsp;h&nbsp;59, heure de Paris, un gagnant est tiré au sort, automatiquement, parmi les participations du jour. On peut participer jusqu’à cette heure-là.</p>
               <p><strong className="text-white/90">Résultat.</strong> Par mail pour qui l’a demandé, ou sous le sapin de la réception, où le lot attend dans un paquet au numéro de la chambre gagnante.</p>
               <p><strong className="text-white/90">Vos données.</strong> Le nom et la chambre servent à vérifier la participation ; l’adresse mail, seulement à prévenir le gagnant. Elle est effacée à la fin du jeu.</p>
             </div>
@@ -191,14 +201,17 @@ const CSS_PANNEAU = `
 @keyframes noeud{0%,100%{transform:scale(1)}50%{transform:scale(1.08) rotate(-2deg)}}
 .couvercle-part{animation:couvercle .9s cubic-bezier(.3,.7,.3,1) forwards}
 @keyframes couvercle{0%{transform:none}35%{transform:translateY(-14px) rotate(-4deg)}100%{transform:translate(-34px,-70px) rotate(-38deg);opacity:0}}
-.mini-sort{animation:sort .9s .45s cubic-bezier(.2,.8,.2,1.2) both}
-@keyframes sort{from{transform:translateY(110px) scale(.7);opacity:0}to{transform:none;opacity:1}}
-.eclat{position:absolute;left:50%;top:38%;width:10px;height:10px;margin:-5px;border-radius:9999px;box-shadow:0 -40px 0 -2px #f3dfae,28px -28px 0 -3px #fff,40px 0 0 -2px #f3dfae,28px 28px 0 -3px #fff,-28px 28px 0 -3px #fff,-40px 0 0 -2px #f3dfae,-28px -28px 0 -3px #fff;animation:eclat 1s .3s ease-out both}
-@keyframes eclat{from{transform:scale(.2);opacity:1}to{transform:scale(1.8);opacity:0}}
+.mystere-sort{animation:sort .9s .45s cubic-bezier(.2,.8,.2,1.25) both}
+@keyframes sort{from{transform:translateY(110px) scale(.6) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+.mystere{display:inline-block;text-shadow:0 0 18px rgba(243,223,174,.75),0 0 2px #fff;animation:mystere 2.8s 1.4s ease-in-out infinite}
+@keyframes mystere{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-6px) rotate(4deg)}}
+.etincelle{position:absolute;left:50%;top:30%;width:20px;height:20px;margin:-10px;animation:etincelle 1.3s var(--d) cubic-bezier(.2,.7,.3,1) both}
+@keyframes etincelle{0%{transform:translate(0,0) scale(.2);opacity:0}25%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1) rotate(160deg);opacity:0}}
 .apparait{animation:apparait .6s .7s ease-out both}
 @keyframes apparait{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
-  .panneau-avent,.paquet-a-ouvrir .noeud,.couvercle-part,.mini-sort,.eclat,.apparait{animation:none!important}
+  .panneau-avent,.paquet-a-ouvrir .noeud,.couvercle-part,.mystere-sort,.mystere,.apparait{animation:none!important}
+  .etincelle{display:none}
   .couvercle-part{opacity:0}
 }
 `;

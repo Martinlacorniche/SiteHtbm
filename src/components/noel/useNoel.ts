@@ -8,11 +8,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type Mini = { titre: string; grille: string[]; description: string };
-export type Case = { rang: number; jour: string; etat: "fermee" | "du_jour" | "passee"; mini?: Mini };
+/** Une case ne dit JAMAIS ce qu'elle contient (Martin, 10/12/2026) : seul le gagnant découvre le mini, dans son
+ *  mail ou sous le sapin. NWH ne l'envoie d'ailleurs pas. */
+export type Case = { rang: number; jour: string; etat: "fermee" | "du_jour" | "passee" };
 export type EtatAvent = {
   hotel: string; actif: true; debut: string; fin: string; aujourdhui: string;
-  palette: Record<string, string>; cases: Case[]; aJoueAujourdhui: boolean;
+  cases: Case[]; aJoueAujourdhui: boolean;
+  /** Le père Noël est passé ce soir (23 h 59) : la case du jour ne prend plus de participation. */
+  cloture?: boolean;
   dernier: { jour: string; resultat: "gagne" | "perdu" | "en_attente"; chambre: string } | null;
 };
 
@@ -32,6 +35,18 @@ function jetonDuTelephone(): string {
   } catch { return crypto.randomUUID(); }
 }
 
+/** Le jour à Paris (AAAA-MM-JJ), vu du navigateur. */
+const jourParis = () => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+/** 🎄 LE MODE DÉCOR (Martin, 10/12/2026 : la déco en ligne avant la date du calendrier). Du 10 au 31 décembre, heure
+ *  de Paris, l'accueil a sa neige, ses lutins, son traîneau et le sapin avec ses cadeaux, sans un mot de calendrier :
+ *  cadeaux fermés, rien à cliquer, pas de pastille, pas de panneau. Il s'éteint seul le 1er janvier. Dès que NWH dit
+ *  qu'un calendrier court, le même sapin devient le calendrier ; si NWH ne répond pas, on reste en décor, sans erreur. */
+export const enDecor = (jour: string) => jour.slice(5) >= "12-10" && jour.slice(5) <= "12-31";
+
+/** Les douze cadeaux du décor : fermés, sans date. */
+export const CASES_DECOR: Case[] = Array.from({ length: 12 }, (_, rang) => ({ rang, jour: "", etat: "fermee" }));
+
 /** Le calendrier court-il aujourd'hui ? Entre le début et la fin, et jamais au-delà du 31 décembre. */
 const enPeriode = (e: EtatAvent) => e.aujourdhui >= e.debut && e.aujourdhui <= e.fin && e.aujourdhui <= `${e.debut.slice(0, 4)}-12-31`;
 
@@ -42,6 +57,7 @@ export function useNoel() {
   const [panneau, setPanneau] = useState(false);
   /** La pastille du téléphone : repliée, sauf arrivée par le QR code. */
   const [deplie, setDeplie] = useState(false);
+  const [decor, setDecor] = useState(false);
 
   const charger = useCallback(async (s: string, j: string) => {
     try {
@@ -57,7 +73,7 @@ export function useNoel() {
     const p = new URLSearchParams(window.location.search).get("noel");
     const s = p && /^[a-z0-9-]{2,40}$/.test(p.toLowerCase()) ? p.toLowerCase() : "corniche";
     const j = jetonDuTelephone();
-    setSlug(s); setJeton(j);
+    setSlug(s); setJeton(j); setDecor(enDecor(jourParis()));
     void charger(s, j);
     if (p) { setPanneau(true); setDeplie(true); }
   }, [charger]);
@@ -65,7 +81,8 @@ export function useNoel() {
   const recharger = useCallback(() => charger(slug, jeton), [charger, slug, jeton]);
   const duJour = etat?.cases.find((c) => c.etat === "du_jour") ?? null;
 
-  return { slug, etat, jeton, duJour, actif: !!etat, panneau, deplie, basculer: () => setDeplie((d) => !d), ouvrir: () => setPanneau(true), fermer: () => setPanneau(false), recharger };
+  /** `actif` : le calendrier court (jeu, pastille, panneau). `decor` : la saison seule. `visible` : l'un ou l'autre. */
+  return { slug, etat, jeton, duJour, actif: !!etat, decor, visible: !!etat || decor, panneau, deplie, basculer: () => setDeplie((d) => !d), ouvrir: () => setPanneau(true), fermer: () => setPanneau(false), recharger };
 }
 
 export type Noel = ReturnType<typeof useNoel>;

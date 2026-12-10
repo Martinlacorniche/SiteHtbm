@@ -66,7 +66,7 @@ function Traineau() {
 }
 
 export function DecorNoel({ noel }: { noel: Noel }) {
-  if (!noel.actif) return null;
+  if (!noel.visible) return null;
   return (
     <>
       <style>{CSS_NOEL}</style>
@@ -88,19 +88,27 @@ export const CSS_NOEL = `
 .lutin-coucou.\\!fixed{transform:translateY(0) rotate(-6deg)}
 .lutin-coucou .lutin-main{animation:noel-main .5s ease-in-out infinite alternate;transform-origin:30px 40px}
 @keyframes noel-main{from{transform:rotate(-20deg)}to{transform:rotate(25deg) translateY(-3px)}}
-.boules circle{animation:noel-boule 3s ease-in-out infinite}
-@keyframes noel-boule{0%,100%{opacity:1}50%{opacity:.55}}
-.etoile{animation:noel-etoile 4s ease-in-out infinite}
-@keyframes noel-etoile{0%,100%{transform:scale(1)}50%{transform:scale(1.15) rotate(8deg)}}
+.sapin-noeuds circle{animation:noel-noeud 5s ease-in-out infinite}
+@keyframes noel-noeud{0%,100%{opacity:.85}45%{opacity:.85}55%{opacity:1;filter:drop-shadow(0 0 3px #f3dfae)}65%{opacity:.85}}
+.sapin-guirlande circle{animation:noel-lumiere 3.2s ease-in-out infinite}
+@keyframes noel-lumiere{0%,100%{opacity:.35}50%{opacity:1}}
+.sapin-etoile{animation:noel-etoile 4.5s ease-in-out infinite}
+@keyframes noel-etoile{0%,100%{transform:scale(1);filter:none}50%{transform:scale(1.08);filter:drop-shadow(0 0 4px rgba(220,192,126,.9))}}
+.flocon-grave{animation:noel-flocon-grave 7s ease-in-out infinite;opacity:.7}
+@keyframes noel-flocon-grave{0%,100%{transform:rotate(0);opacity:.55}50%{transform:rotate(30deg);opacity:.95}}
+.cadeau-scintille{animation:noel-scintille 1.8s ease-in-out infinite}
+@keyframes noel-scintille{0%,100%{transform:scale(.4);opacity:0}50%{transform:scale(1.1);opacity:1}}
+.cadeau-decor{transition:transform .3s cubic-bezier(.3,1.6,.5,1);transform-origin:50% 90%}
+.cadeau-decor:hover{transform:rotate(-6deg) translateY(-2px)}
 .cadeau-jour{animation:noel-cadeau 2.4s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes noel-cadeau{0%,82%,100%{transform:none}86%{transform:rotate(-8deg)}90%{transform:rotate(7deg)}94%{transform:rotate(-4deg)}}
-.cadeau-halo{position:absolute;inset:-6px;border-radius:9999px;background:radial-gradient(circle,rgba(181,147,79,.45),transparent 65%);animation:noel-halo 2.4s ease-in-out infinite}
+.cadeau-halo{position:absolute;inset:-30%;border-radius:9999px;background:radial-gradient(circle,rgba(220,192,126,.75),rgba(220,192,126,.25) 45%,transparent 70%);animation:noel-halo 2.4s ease-in-out infinite}
 @keyframes noel-halo{0%,100%{opacity:.4}50%{opacity:1}}
 .noel-entree{animation:noel-entree .8s .3s ease-out both}
 @keyframes noel-entree{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){
   .noel-neige,.noel-traineau{display:none}
-  .boules circle,.etoile,.cadeau-jour,.cadeau-halo,.noel-entree,.lutin-coucou .lutin-main{animation:none!important}
-  .lutin{transition:none}
+  .sapin-noeuds circle,.sapin-guirlande circle,.sapin-etoile,.flocon-grave,.cadeau-scintille,.cadeau-jour,.cadeau-halo,.noel-entree,.lutin-coucou .lutin-main{animation:none!important}
+  .lutin,.cadeau-decor{transition:none}
 }
 `;
