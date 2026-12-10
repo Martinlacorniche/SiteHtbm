@@ -11,6 +11,10 @@ import { supabase } from "@/lib/supabase";
 import { lienReservation } from "@/lib/site";
 import PiedDePage from "@/components/PiedDePage";
 import RechercheAccueil from "./RechercheAccueil";
+import { useNoel } from "@/components/noel/useNoel";
+import { SapinBande, SapinHero } from "@/components/noel/Sapin";
+import { DecorNoel } from "@/components/noel/Decor";
+import { PanneauAvent } from "@/components/noel/PanneauAvent";
 import { useModale } from "@/hooks/useModale";
 
 // --- TYPOGRAPHIE ---
@@ -172,6 +176,7 @@ const CONFIG = {
 
 export default function PageUltimeV15() {
   const [lang, setLang] = useState<"fr" | "en">("fr");
+  const noel = useNoel();
   const t = CONFIG.texts[lang];
 
   // --- STATE 3 COLONNES ---
@@ -589,7 +594,12 @@ export default function PageUltimeV15() {
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.6 }} className="w-full">
           <RechercheAccueil langue={lang} />
         </motion.div>
+        {/* Noël (Martin, 10/12/2026) : rien hors de la période du calendrier de l'Avent. */}
+        <SapinBande noel={noel} />
+        <SapinHero noel={noel} />
       </header>
+      <DecorNoel noel={noel} />
+      <PanneauAvent noel={noel} />
 
       {/* --- TRIPLE SPLIT SECTION (CORNICHE / VOILES / VILLA) --- */}
       <section className="relative w-full max-w-[1900px] mx-auto min-h-[85vh] md:h-[800px] flex flex-col md:flex-row px-2 md:px-6 pb-6 gap-2 md:gap-4">
