@@ -4,6 +4,7 @@ import SiteBrand from "@/components/SiteBrand";
 import PiedDePage from "@/components/PiedDePage";
 import VillaClient from "./VillaClient";
 import { chargerContenuVilla, chargerTarifsVilla } from "@/lib/villaDb";
+import NeigeLegere from "@/components/noel/NeigeLegere";
 
 /* La page de la privatisation.
  *
@@ -79,7 +80,8 @@ export default async function Page() {
       <script id="villa-schema" type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <SiteBrand />
-      <main><VillaClient langue="fr" contenu={contenu} tarifs={tarifs} /></main>
+      <main><VillaClient langue="fr" contenu={contenu} tarifs={tarifs} />
+      <NeigeLegere /></main>
       <PiedDePage />
     </>
   );

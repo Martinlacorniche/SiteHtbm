@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Moteur, { type ContenuCategorie, type Privilege, type Recit } from "./Moteur";
 import { pageMoteurCorniche } from "@/lib/moteurNwh/pageCorniche";
 import { balisageCorniche } from "@/lib/moteurNwh/balisageCorniche";
+import NeigeLegere from "@/components/noel/NeigeLegere";
 
 /** La page du moteur, en français ou en anglais (les deux adresses la partagent). */
 export async function pageCorniche(langue: "fr" | "en") {
@@ -24,6 +25,7 @@ export async function pageCorniche(langue: "fr" | "en") {
         couleur={p.marque.couleur} accent={p.marque.accent} logo={p.marque.logo ?? ""} policeTitre={p.marque.policeTitre ?? undefined}
         parcours="a"
       />
+      <NeigeLegere />
       {/* 🔴 LES CHAMBRES ET NOS PLUS, ÉCRITS DANS LE HTML — le moteur au-dessus est rendu en JavaScript,
           qu'aucun crawler IA n'exécute. Replié, pas caché (masquer en CSS serait du cloaking), discret,
           après le moteur : même règle que `/reserver` des Voiles. */}

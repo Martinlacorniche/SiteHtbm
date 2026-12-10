@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import ReserverClient from "../../reserver/ReserverClient";
 import { alternatesFor } from "@/lib/site";
 import { balisageReserver } from "@/lib/balisageReserver";
+import NeigeLegere from "@/components/noel/NeigeLegere";
 
 export const metadata: Metadata = {
   title: "Book Hôtel-Rooftop Les Voiles — Toulon, Mourillon beach",
@@ -22,6 +23,7 @@ export default async function Page() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(balisage) }}
       />
       <ReserverClient langue="en" />
+      <NeigeLegere />
     </>
   );
 }

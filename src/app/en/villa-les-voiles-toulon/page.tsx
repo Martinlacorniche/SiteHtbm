@@ -4,6 +4,7 @@ import SiteBrand from "@/components/SiteBrand";
 import PiedDePage from "@/components/PiedDePage";
 import VillaClient from "../../villa-les-voiles-toulon/VillaClient";
 import { chargerContenuVilla, chargerTarifsVilla } from "@/lib/villaDb";
+import NeigeLegere from "@/components/noel/NeigeLegere";
 
 // La version anglaise partage l'ÉCRAN, pas une copie : `VillaClient` porte ses
 // deux dictionnaires. Deux pages jumelles divergent toujours — celle qu'on
@@ -33,7 +34,8 @@ export default async function Page() {
   return (
     <>
       <SiteBrand />
-      <main><VillaClient langue="en" contenu={contenu} tarifs={tarifs} /></main>
+      <main><VillaClient langue="en" contenu={contenu} tarifs={tarifs} />
+      <NeigeLegere /></main>
       <PiedDePage />
     </>
   );

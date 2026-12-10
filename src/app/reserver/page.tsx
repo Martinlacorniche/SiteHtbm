@@ -3,6 +3,7 @@ import ReserverClient from "./ReserverClient";
 import { alternatesFor } from "@/lib/site";
 import { balisageReserver } from "@/lib/balisageReserver";
 import { chambresPubliees } from "@/lib/chambresPubliees";
+import NeigeLegere from "@/components/noel/NeigeLegere";
 
 export const metadata: Metadata = {
   title: "Réserver à l'Hôtel-Rooftop Les Voiles — Toulon Mourillon",
@@ -33,6 +34,7 @@ export default async function Page() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(balisage) }}
       />
       <ReserverClient langue="fr" />
+      <NeigeLegere />
 
       {/* 🔴 LES CHAMBRES, ÉCRITES DANS LE HTML — et c'est tout l'enjeu.
           Mesuré le 28/09/2026 avec l'agent utilisateur d'OpenAI : ni
