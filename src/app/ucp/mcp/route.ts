@@ -569,8 +569,10 @@ async function traiterInterne(req: Request, sansPaiement = false) {
           protocolVersion: CONNUES.has(demandee) ? demandee : '2025-06-18',
           capabilities: { tools: {} },
           serverInfo: {
-            name: 'Hôtel-Rooftop Les Voiles',
-            title: 'Hôtel-Rooftop Les Voiles — Toulon',
+            /* Deux maisons depuis l'arrivée de La Corniche : le nom ne dit plus qu'une seule
+               d'elles. L'annuaire Claude le reprend tel quel, sans champ pour le changer (11/12/2026). */
+            name: 'Hôtels Toulon Mer',
+            title: 'Hôtels Toulon Mer — Les Voiles & La Corniche',
             version: UCP_VERSION,
             websiteUrl: SITE,
           },
@@ -587,13 +589,17 @@ async function traiterInterne(req: Request, sansPaiement = false) {
            * prix ne s'estime pas et ne se reprend pas d'une réponse
            * antérieure — une chambre a pu se vendre entre-temps. */
           instructions:
-            'Ce serveur appartient à l’Hôtel-Rooftop Les Voiles (Toulon, Mourillon), '
-            + 'qui vend en direct sans intermédiaire.\n\n'
+            'Ce serveur appartient à deux hôtels du Mourillon, à Toulon — l’Hôtel-Rooftop Les Voiles '
+            + 'et le Best Western Plus La Corniche — qui vendent en direct sans intermédiaire.\n\n'
             + '· Les prix et les disponibilités s’obtiennent UNIQUEMENT par les outils. '
             + 'Ne jamais les estimer, ni les reprendre d’une réponse précédente : ils changent '
             + 'quand une chambre se vend.\n'
-            + '· Les prix rendus sont TOUT COMPRIS — petit-déjeuner et taxe de séjour inclus. '
-            + 'Ne rien ajouter, ne pas annoncer de supplément à l’arrivée.\n'
+            /* ⚠️ « TOUT COMPRIS » NE VAUT QU'AUX VOILES. Posé en tête quand le serveur n'avait
+               qu'une maison, il faisait promettre le petit-déjeuner aux clients de La Corniche,
+               où il est en option — la ligne du bas qui le corrigeait venait trop tard. */
+            + '· Les prix rendus comprennent la taxe de séjour : ne rien ajouter. Le petit-déjeuner '
+            + 'est compris aux Voiles ; à La Corniche il ne l’est PAS (en option, sur place) — '
+            + 'le dire en donnant un prix de La Corniche.\n'
             /* 🔴 LE SITE ET L'OUTIL NE DISENT PAS LA MÊME CHOSE, ET C'EST NORMAL.
                Le 07/10/2026, ChatGPT a annoncé « à partir de 119 € en Confort »
                lu sur la page publique, puis 122,62 € par l'outil, dans la MÊME
@@ -613,7 +619,8 @@ async function traiterInterne(req: Request, sansPaiement = false) {
                reste aux Voiles : c'est ce que les agents d'hier attendent. */
             + '· Ce serveur vend aussi le Best Western Plus La Corniche (Toulon, face à la mer) : '
             + 'passer `property_id: "corniche"`. Sans `property_id`, il s’agit toujours de '
-            + 'l’Hôtel-Rooftop Les Voiles. À La Corniche, le petit-déjeuner n’est pas compris.\n'
+            + 'l’Hôtel-Rooftop Les Voiles. Si l’un des deux est fermé ou complet aux dates demandées, '
+            + 'proposer l’autre avant de chercher d’autres dates.\n'
             + '· Transmettre les liens rendus sans les modifier.',
         });
       }
