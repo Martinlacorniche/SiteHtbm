@@ -124,20 +124,20 @@ export function Cadeau({ c, taille }: { c: Case; taille?: number }) {
   );
 }
 
-function PiedDuSapin({ noel, taille, colonnes }: { noel: Noel; taille?: number; colonnes?: number }) {
+function PiedDuSapin({ noel, taille, colonnes, langue = "fr" }: { noel: Noel; taille?: number; colonnes?: number; langue?: "fr" | "en" }) {
   /* En mode décor, douze paquets fermés, sans date, que rien n'ouvre. */
   const lesCases = noel.etat?.cases ?? CASES_DECOR;
   const grille = colonnes ? { display: "grid", gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))` } : undefined;
   return (
     <div className={colonnes ? "gap-x-[6%] gap-y-1.5" : "flex flex-wrap justify-center gap-x-1 gap-y-0.5"} style={grille}>
       {lesCases.map((c) => c.etat === "du_jour" && noel.actif ? (
-        <button key={c.jour} type="button" onClick={noel.ouvrir} aria-label={`Ouvrir le cadeau du ${jourLong(c.jour)}`}
+        <button key={c.jour} type="button" onClick={noel.ouvrir} aria-label={langue === "en" ? `Open the gift for ${jourLong(c.jour, "en")}` : `Ouvrir le cadeau du ${jourLong(c.jour)}`}
           className="relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#b5934f]">
           <span aria-hidden className="cadeau-halo" />
           <span className="relative block"><Cadeau c={c} taille={taille && taille + 6} /></span>
         </button>
       ) : (
-        <span key={c.rang} className={`block ${noel.actif ? "" : "cadeau-decor"}`} title={!c.jour ? undefined : c.etat === "passee" ? "Le père Noël est passé" : jourLong(c.jour)}>
+        <span key={c.rang} className={`block ${noel.actif ? "" : "cadeau-decor"}`} title={!c.jour ? undefined : c.etat === "passee" ? (langue === "en" ? "Santa has been" : "Le père Noël est passé") : jourLong(c.jour, langue)}>
           <Cadeau c={c} taille={taille} />
         </span>
       ))}
@@ -147,7 +147,7 @@ function PiedDuSapin({ noel, taille, colonnes }: { noel: Noel; taille?: number; 
 
 /** Grand écran : dans le blanc à droite, centré entre le bord de la barre de réservation (768 px au centre) et le bord
  *  de la page. Sa largeur suit ce blanc : il ne chevauche ni le titre, ni la barre, ni les cartes des hôtels. */
-export function SapinHero({ noel }: { noel: Noel }) {
+export function SapinHero({ noel, langue = "fr" }: { noel: Noel; langue?: "fr" | "en" }) {
   if (!noel.visible) return null;
   return (
     <>
@@ -158,7 +158,7 @@ export function SapinHero({ noel }: { noel: Noel }) {
             <Arbre />
             <Lutin className="absolute bottom-[4%] left-[6%]" cote="gauche" />
           </div>
-          <div className="mx-auto -mt-1 w-[86%]"><PiedDuSapin noel={noel} colonnes={4} /></div>
+          <div className="mx-auto -mt-1 w-[86%]"><PiedDuSapin noel={noel} colonnes={4} langue={langue} /></div>
         </div>
       </div>
       {/* Le contrepoids à gauche : trois flocons gravés, le même fil d'or. */}
@@ -192,7 +192,7 @@ function Flocon({ x, y, r, delai }: { x: number; y: number; r: number; delai: nu
 /** Téléphone et tablette : une fine pastille sous la barre de réservation (Martin, 10/12/2026 : pas de grand sapin
  *  dans la page). Touchée, elle se déplie en douceur sur le sapin compact et ses douze cadeaux ; elle se replie de
  *  même. Elle arrive APRÈS la barre : la barre reste dans le premier écran. */
-export function SapinBande({ noel }: { noel: Noel }) {
+export function SapinBande({ noel, langue = "fr" }: { noel: Noel; langue?: "fr" | "en" }) {
   if (!noel.actif) return null;
   const { deplie, basculer } = noel;
   const e = noel.etat!;
@@ -202,7 +202,7 @@ export function SapinBande({ noel }: { noel: Noel }) {
         <button type="button" onClick={basculer} aria-expanded={deplie}
           className="flex w-full items-center gap-3 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-[#b5934f]">
           <span className="relative h-8 w-7 shrink-0"><Arbre icone /></span>
-          <span className="flex-1 font-serif text-[15px] text-slate-900">Le calendrier de l’Avent</span>
+          <span className="flex-1 font-serif text-[15px] text-slate-900">{langue === "en" ? "The Advent calendar" : "Le calendrier de l’Avent"}</span>
           {noel.duJour && <span className="relative"><span aria-hidden className="cadeau-halo" /><span className="relative block"><Cadeau c={noel.duJour} taille={24} /></span></span>}
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden className={`text-slate-400 transition-transform duration-300 ${deplie ? "rotate-180" : ""}`}>
             <path d="M2 4 L6 8 L10 4" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
@@ -216,8 +216,8 @@ export function SapinBande({ noel }: { noel: Noel }) {
                 <Lutin className="absolute -right-3 bottom-0" cote="droite" petit />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-slate-500">Jusqu’au {jourLong(e.fin)}, un cadeau à ouvrir chaque jour.</div>
-                <div className="mt-2"><PiedDuSapin noel={noel} colonnes={6} /></div>
+                <div className="text-xs text-slate-500">{langue === "en" ? `Until ${jourLong(e.fin, "en")}, a gift to open every day.` : `Jusqu’au ${jourLong(e.fin)}, un cadeau à ouvrir chaque jour.`}</div>
+                <div className="mt-2"><PiedDuSapin noel={noel} colonnes={6} langue={langue} /></div>
               </div>
             </div>
           </div>

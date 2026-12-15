@@ -23,7 +23,7 @@ export const NUIT = "#013a5c";
 export const OR = "#b5934f";
 export const CREME = "#f6f1e7";
 
-export const jourLong = (j: string) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+export const jourLong = (j: string, langue: "fr" | "en" = "fr") => new Date(`${j}T12:00:00Z`).toLocaleDateString(langue === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 export const jourChiffre = (j: string) => Number(j.slice(8, 10));
 
 function jetonDuTelephone(): string {

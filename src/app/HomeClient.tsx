@@ -595,11 +595,11 @@ export default function PageUltimeV15() {
           <RechercheAccueil langue={lang} />
         </motion.div>
         {/* Noël (Martin, 10/12/2026) : rien hors de la période du calendrier de l'Avent. */}
-        <SapinBande noel={noel} />
-        <SapinHero noel={noel} />
+        <SapinBande noel={noel} langue={lang} />
+        <SapinHero noel={noel} langue={lang} />
       </header>
       <DecorNoel noel={noel} />
-      <PanneauAvent noel={noel} />
+      <PanneauAvent noel={noel} langue={lang} />
 
       {/* --- TRIPLE SPLIT SECTION (CORNICHE / VOILES / VILLA) --- */}
       <section className="relative w-full max-w-[1900px] mx-auto min-h-[85vh] md:h-[800px] flex flex-col md:flex-row px-2 md:px-6 pb-6 gap-2 md:gap-4">
