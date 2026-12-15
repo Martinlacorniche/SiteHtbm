@@ -75,7 +75,27 @@ export function useNoel() {
     const j = jetonDuTelephone();
     setSlug(s); setJeton(j); setDecor(enDecor(jourParis()));
     void charger(s, j);
-    if (p) { setPanneau(true); setDeplie(true); }
+    if (!p) return;
+    /* Arrivé par le QR (Martin, 15/12/2026 : « sur tel la pop-up s'ouvre toute seule, on n'a pas le temps de voir le
+     * site »). Le lien est retiré de l'adresse tout de suite : un rechargement ou un retour ne rouvre plus rien. Le
+     * panneau attend trois secondes que la page se montre, et ne s'impose pas à qui a déjà commencé à la parcourir :
+     * la pastille du sapin reste là pour jouer. Une fois par jour et par téléphone. */
+    const u = new URL(window.location.href);
+    u.searchParams.delete("noel");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+    setDeplie(true);
+    const cle = "avent-ouvert-le";
+    if (localStorage.getItem(cle) === jourParis()) return;
+    let bouge = false;
+    const vu = () => { bouge = true; };
+    window.addEventListener("scroll", vu, { once: true, passive: true });
+    window.addEventListener("pointerdown", vu, { once: true });
+    const t = window.setTimeout(() => {
+      if (bouge) return;
+      localStorage.setItem(cle, jourParis());
+      setPanneau(true);
+    }, 3000);
+    return () => { window.clearTimeout(t); window.removeEventListener("scroll", vu); window.removeEventListener("pointerdown", vu); };
   }, [charger]);
 
   const recharger = useCallback(() => charger(slug, jeton), [charger, slug, jeton]);
