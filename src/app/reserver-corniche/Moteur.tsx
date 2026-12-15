@@ -39,6 +39,8 @@ export type Privilege = { texte: string; exclusif?: boolean };
 export type ContenuCategorie = {
   description: string | null;
   nomEn: string | null;
+  /** Le nom public en français saisi dans l'admin du moteur NWH (15/12/2026) : il passe devant le nom HotSoft. */
+  nomFr?: string | null;
   photos: string[];
   photoTete: string | null;
   couverture: string | null;
@@ -630,6 +632,9 @@ const nomChambre = (
   langue: Langue,
 ): string => {
   if (!cat) return "—";
+  // Le nom public saisi dans l'admin du moteur NWH passe devant celui du PMS (15/12/2026).
+  if (langue === "fr" && contenu[categorieId]?.nomFr) return contenu[categorieId].nomFr!;
+  if (langue === "en" && contenu[categorieId]?.nomFr && contenu[categorieId]?.nomEn) return contenu[categorieId].nomEn!;
   const traduitParMews = langue === "fr" || cat.nom !== cat.nomFr;
   return traduitParMews ? cat.nom : (contenu[categorieId]?.nomEn ?? cat.nom);
 };

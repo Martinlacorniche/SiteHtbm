@@ -11,7 +11,7 @@ export type PageMoteur = {
   marque: { nom: string; adresse: string; telephone: string; couleur: string; accent: string; logo: string | null; policeTitre: string | null };
   privileges: { texte: string; exclusif?: boolean }[];
   recit: unknown;
-  categories: Record<string, { description: string | null; nomEn: string | null; photos: string[]; photoTete: string | null; couverture: string | null; photosEcartees: string[] }>;
+  categories: Record<string, { description: string | null; nomEn: string | null; nomFr?: string | null; photos: string[]; photoTete: string | null; couverture: string | null; photosEcartees: string[] }>;
 };
 
 export async function pageMoteurCorniche(langue: "fr" | "en"): Promise<PageMoteur | null> {
