@@ -137,16 +137,21 @@ export function PanneauAvent({ noel }: { noel: Noel }) {
               {dejaJoue ? (
                 <div className="text-center">
                   <div className="font-serif text-xl">C’est noté&nbsp;!</div>
-                  <p className="mt-1 text-white/80">Le père Noël passe ce soir à 23&nbsp;h&nbsp;59. Revenez demain pour le prochain cadeau.</p>
+                  <p className="mt-1 text-white/80">Le père Noël passe ce soir à 23&nbsp;h&nbsp;59. Demain, un nouveau paquet&nbsp;: vous pouvez jouer chaque jour.</p>
+                  {/* Martin, 15/12/2026 : « un petit mot rigolo, pensez à mettre le site en favori, on est moins cher ici en direct ». */}
+                  <p className="mt-3 text-sm text-[#f3dfae]">Petit conseil de lutin&nbsp;: mettez le site en favori ⭐ C’est ici, en direct, qu’on est le moins cher&nbsp;😉</p>
                 </div>
               ) : e.cloture ? (
                 <div className="text-center">
                   <div className="font-serif text-xl">Le père Noël est déjà passé ce soir</div>
-                  <p className="mt-1 text-white/80">Revenez demain pour le prochain cadeau&nbsp;!</p>
+                  <p className="mt-1 text-white/80">Revenez demain pour le prochain cadeau&nbsp;: on joue chaque jour&nbsp;!</p>
                 </div>
               ) : (
                 <form onSubmit={(ev) => { ev.preventDefault(); void participer(); }} className="space-y-3">
-                  <div className="font-serif text-xl">Tenter ma chance</div>
+                  <div>
+                    <div className="font-serif text-xl">Tenter ma chance</div>
+                    <p className="mt-0.5 text-sm text-white/70">Un paquet par jour&nbsp;: vous pouvez jouer chaque jour.</p>
+                  </div>
                   <div className="grid grid-cols-[1fr_6.5rem] gap-2">
                     <input value={nom} onChange={(ev) => setNom(ev.target.value)} placeholder="Votre nom" autoComplete="family-name"
                       className="h-12 min-w-0 rounded-xl border border-white/20 bg-white/95 px-3 text-base text-slate-900 outline-none focus:border-[#b5934f]" />
