@@ -416,27 +416,61 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
- * LE PORTAIL DE CHAMBRE, SUR UN CIEL DE NUIT
+ * LE PORTAIL DE CHAMBRE (/wifi, /wifiv) — l'en-tête
  *
- * ⚠️ UN CIEL SOMBRE REND LE TEXTE ILLISIBLE. Vérifié à l'écran côté produit :
- * le nom de la maison en gris sur un ciel marine, on ne le lit plus du tout. Un
- * décor qui efface l'information est un décor de trop — l'en-tête passe en
- * clair, et seulement la nuit.
- * ⚠️ SAUF LA MÉTÉO : elle vit plus bas, là où le ciel a déjà fondu dans le
- * papier. En blanc, elle disparaîtrait.
+ * 🔑 LA LUMIÈRE DIT L'HEURE, SANS DESSIN. Le soleil à rayons, les nuages et
+ * les oiseaux sont partis : l'en-tête est un aplat marine dont seule la lueur
+ * change — azur le jour, pêche à l'aube, ambre au crépuscule, quelques étoiles
+ * la nuit. Le texte y est blanc à toute heure : plus de règle à part pour
+ * rendre le nom de la maison lisible sur un ciel sombre.
  * ───────────────────────────────────────────────────────────────────────── */
-[data-portail][data-moment="nuit"] header p:not([data-meteo]) { color: rgba(255, 255, 255, .66) }
-[data-portail][data-moment="nuit"] header h1 { color: #fff }
+[data-portail] .portail-hero {
+  --brand: #d6e8f3;   /* les pictogrammes météo, dessinés pour un fond clair */
+  --accent: #e3cb98;
+  background:
+    radial-gradient(120% 95% at 100% 0%, rgba(0, 157, 196, .42), transparent 62%),
+    linear-gradient(165deg, #0a5f90 0%, var(--color-navy) 48%, var(--color-navy-deep) 100%);
+}
+[data-portail][data-moment="aube"] .portail-hero {
+  background:
+    radial-gradient(105% 85% at 100% 100%, rgba(244, 176, 136, .58), transparent 62%),
+    radial-gradient(90% 80% at 0% 0%, rgba(0, 157, 196, .22), transparent 60%),
+    linear-gradient(165deg, #0b5a88 0%, var(--color-navy) 50%, #1c4f74 100%);
+}
+[data-portail][data-moment="crepuscule"] .portail-hero {
+  background:
+    radial-gradient(105% 85% at 100% 100%, rgba(226, 138, 92, .55), transparent 60%),
+    radial-gradient(80% 70% at 15% 115%, rgba(198, 169, 114, .32), transparent 60%),
+    linear-gradient(165deg, var(--color-navy-deep) 0%, #06304d 55%, #1d3654 100%);
+}
+[data-portail][data-moment="nuit"] .portail-hero,
+[data-portail][data-noel] .portail-hero {
+  background:
+    radial-gradient(1.2px 1.2px at 12% 22%, rgba(255, 255, 255, .8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 31% 58%, rgba(255, 255, 255, .55) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 54% 16%, rgba(255, 255, 255, .7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 68% 44%, rgba(255, 255, 255, .5) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 83% 27%, rgba(255, 255, 255, .75) 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 63%, rgba(255, 255, 255, .5) 50%, transparent 51%),
+    radial-gradient(110% 90% at 90% 0%, rgba(0, 157, 196, .2), transparent 60%),
+    linear-gradient(165deg, #01273f 0%, var(--color-navy-deep) 60%, #05466d 100%);
+}
 
-/* 🔴 LE DÉCOR PASSAIT PAR-DESSUS L'ANNONCE DU JOUR. Et la cause n'est pas son
-   z-index : la fenêtre d'annonce vit DANS le conteneur du contenu, qui est en
-   `z-10`. Son propre `z-50` ne la classe donc qu'à l'intérieur de ce
-   conteneur-là — face au décor, qui est son VOISIN, c'est 10 contre 20, et le
-   décor gagne. Un z-index ne compare que ce qui est dans le même empilement ;
-   celui d'un enfant ne sort jamais de la boîte de son parent.
-   ⛔ Plutôt que de remonter le décor (il intercepterait les clics de la page)
-   ou de déplacer la fenêtre (elle est à sa place dans le document), le décor
-   s'efface dès qu'un voile s'ouvre — annonce, vignette dépliée, ou jeu. On ne
-   lit pas un message par-dessus un dessin. */
-[data-portail] [data-decor] { transition: opacity 260ms ease }
-[data-portail][data-voile="oui"] [data-decor] { opacity: 0; pointer-events: none }
+/* NOËL — branché par `components/portail/NoelPortail.tsx` (un interrupteur
+   là-bas). Une lueur d'or derrière le sapin, une neige fine, dans l'en-tête
+   seulement. */
+[data-portail][data-noel] .portail-hero {
+  background:
+    radial-gradient(60% 75% at 88% 100%, rgba(198, 169, 114, .34), transparent 70%),
+    radial-gradient(110% 90% at 0% 0%, rgba(0, 157, 196, .16), transparent 60%),
+    linear-gradient(165deg, #01273f 0%, var(--color-navy-deep) 60%, #05466d 100%);
+}
+.noel-portail-flocon {
+  position: absolute; top: -8px; border-radius: 9999px; background: #fff; opacity: .55;
+  animation: noel-portail-neige linear infinite; will-change: transform;
+}
+@keyframes noel-portail-neige { to { transform: translate3d(var(--derive), 340px, 0) } }
+.noel-portail-sapin { opacity: .9 }
+@media (prefers-reduced-motion: reduce) {
+  .noel-portail-flocon { display: none }
+}

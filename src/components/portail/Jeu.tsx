@@ -22,6 +22,13 @@
 // pour le score et la fin de partie. Une page de chambre tourne sur un
 // téléphone de cinq ans branché à un wifi encombré.
 //
+// 🔑 ET IL SE JOUE AU DOIGT (15/12/2026 — Martin : « il n'est pas sur mobile,
+// dommage »). Le portail a maintenant une porte vers le jeu sur tous les écrans.
+// Sur un téléphone, le repère de 1000 unités donnait un voyageur de 14 px : il
+// se resserre à 420, le voyageur recule vers le bord, la vitesse plafonne plus
+// bas (il reste ~0,7 s pour voir venir un obstacle), et TOUT L'ÉCRAN saute au
+// toucher — on ne vise pas une bande de 90 px avec le pouce.
+//
 // ⚠️ LA BARRE D'ESPACE FAIT DÉFILER LA PAGE. On ne l'intercepte QUE pendant une
 // partie : casser le défilement de tout le monde pour un jeu que personne n'a
 // demandé serait un très mauvais échange.
@@ -37,7 +44,16 @@ const SOL = 92;          // la ligne de sol, dans le repère du jeu
  * qu'il faut pour que le saut se sente. */
 const GRAVITE = 0.42;
 const SAUT = 5.8;
-const LARGEUR = 1000;    // le repère logique ; le SVG s'étire dessus
+/** Le repère logique, selon la place. Le SVG s'étire dessus. */
+const GRAND = { largeur: 1000, cx: 120, vmax: 11 };
+const ETROIT = { largeur: 420, cx: 56, vmax: 8.6 };
+
+const TEXTES = {
+  fr: { clavier: 'Espace pour sauter · Échap pour revenir', doigt: 'Touchez pour sauter', encoreClavier: 'Espace pour recommencer · Échap pour revenir',
+    encoreDoigt: 'Touchez pour recommencer', metres: 'mètres', vous: 'vous', maison: 'maison', record: 'Record de la maison', nouveau: 'Nouveau record de la maison', fermer: 'fermer' },
+  en: { clavier: 'Space to jump · Esc to go back', doigt: 'Tap to jump', encoreClavier: 'Space to play again · Esc to go back',
+    encoreDoigt: 'Tap to play again', metres: 'metres', vous: 'you', maison: 'house', record: 'House record', nouveau: 'New house record', fermer: 'close' },
+} as const;
 
 type Obstacle = { x: number; type: 0 | 1 | 2 };
 
@@ -50,8 +66,10 @@ const OBSTACLES = [
   { l: 44, h: 18 },   // transat
 ] as const;
 
-export function Jeu({ accent, encre, hotel, onFermer }: {
+export function Jeu({ accent, encre, hotel, en = false, onFermer }: {
   accent: string; encre: string;
+  /** Les quelques mots du jeu, en anglais. */
+  en?: boolean;
   /** L'identifiant de l'hôtel : il ne sert qu'à l'adresse du record. */
   hotel: string;
   onFermer: () => void;
@@ -66,6 +84,12 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
    * peut pas porter un texte libre que personne ne relit avant publication. */
   const [maison, setMaison] = useState<number | null>(null);
   const [nouveau, setNouveau] = useState(false);
+  /* Le repère et la façon de jouer se décident au montage : le jeu n'est monté
+   * qu'au clic, donc toujours dans le navigateur. */
+  const [etroit] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  const [doigt] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+  const R = etroit ? ETROIT : GRAND;
+  const m = TEXTES[en ? 'en' : 'fr'];
 
   const coureur = useRef<SVGGElement | null>(null);
   const piste = useRef<SVGGElement | null>(null);
@@ -89,10 +113,21 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
     if (e.y === 0) e.v = SAUT;
   }, []);
 
+  /* ⚠️ UN TOUCHER DE TROP NE RELANCE PAS LA PARTIE. On tape vite pour sauter ;
+   * le geste qui suit la chute partirait avant qu'on ait lu son score. */
+  const chute = useRef(0);
   const rejouer = useCallback(() => {
+    if (performance.now() - chute.current < 500) return;
     etat.current = { y: 0, v: 0, obstacles: [], vitesse: 5.2, d: 0, mort: false, prochain: 320 };
     setScore(0); setFini(false); setNouveau(false);
   }, []);
+
+  /** Le toucher ou le clic, n'importe où sur le panneau (et sur tout l'écran
+   *  d'un téléphone). `pointerdown`, pas `click` : le saut part au contact. */
+  const geste = useCallback((ev: React.PointerEvent) => {
+    ev.preventDefault();
+    if (etat.current.mort) rejouer(); else sauter();
+  }, [rejouer, sauter]);
 
   useEffect(() => {
     const clavier = (ev: KeyboardEvent) => {
@@ -123,9 +158,9 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
       if (e.y === 0 && e.v < 0) e.v = 0;
 
       e.d += e.vitesse * dt;
-      e.vitesse = Math.min(11, 5.2 + e.d / 2600);
+      e.vitesse = Math.min(R.vmax, 5.2 + e.d / 2600);
       if (e.d > e.prochain) {
-        e.obstacles.push({ x: LARGEUR + 40, type: Math.floor(Math.random() * 3) as 0 | 1 | 2 });
+        e.obstacles.push({ x: R.largeur + 40, type: Math.floor(Math.random() * 3) as 0 | 1 | 2 });
         /* L'écart rétrécit avec la vitesse, mais jamais au point d'être
          * infranchissable : un jeu qu'on ne peut pas gagner n'est pas difficile,
          * il est cassé. */
@@ -136,11 +171,12 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
 
       /* Collision : deux rectangles, et une marge de pardon de 4 px — sans
        * elle, on perd sur des contacts qu'on n'a pas vus. */
-      const cx = 120, cl = 26, ch = 34;
+      const cx = R.cx, cl = 26;
       for (const o of e.obstacles) {
         const d = OBSTACLES[o.type];
         if (o.x < cx + cl - 4 && o.x + d.l > cx + 4 && e.y < d.h - 4) {
           e.mort = true;
+          chute.current = performance.now();
           setFini(true);
           const s = Math.floor(e.d / 10);
           setScore(s);
@@ -174,11 +210,15 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
     };
     brut = requestAnimationFrame(boucle);
     return () => cancelAnimationFrame(brut);
-  }, [encre, fini]);
+  }, [encre, fini, hotel, R]);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-[#FDFCF8]/95 backdrop-blur"
-      onClick={() => (etat.current.mort ? rejouer() : sauter())}>
+    <>
+    {/* Sur téléphone, tout l'écran est la touche de saut. */}
+    {etroit ? <div className="fixed inset-0 z-40 touch-none bg-navy-deep/45" onPointerDown={geste} /> : null}
+    <div role="group" aria-label={en ? 'The suitcase game' : 'Le jeu de la valise'}
+      className="fixed inset-x-0 bottom-0 z-40 touch-none select-none border-t border-slate-200/70 bg-[#FDFCF8]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]"
+      onPointerDown={geste}>
       <style>{`
 @keyframes jeu-arrive{ from{ opacity:0; transform:translateY(24px) } to{ opacity:1; transform:none } }
 [data-jeu]{ animation: jeu-arrive 420ms cubic-bezier(.23,1,.32,1) both }
@@ -190,21 +230,22 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
 @media (prefers-reduced-motion: reduce){ [data-jeu] *{ animation:none !important } }
       `}</style>
 
-      <div data-jeu className="relative mx-auto max-w-[1100px] px-5 py-3">
-        <div className="flex items-baseline justify-between gap-6 pr-14 text-[11px] text-slate-400">
-          <span>Espace pour sauter · Échap pour revenir</span>
-          <span className="tabular-nums">
+      <div data-jeu className="relative mx-auto max-w-[1100px] px-4 pb-4 pt-3 md:px-5 md:py-3">
+        <div className="flex min-h-9 items-center justify-between gap-3 pr-14 text-[11.5px] text-slate-500 md:min-h-0 md:gap-6 md:text-[11px]">
+          <span className="whitespace-nowrap">{doigt ? m.doigt : m.clavier}</span>
+          <span className="shrink-0 tabular-nums">
             {score} m
-            {record > 0 && <span className="text-slate-300"> · vous {record}</span>}
-            {maison != null && maison > 0 && <span className="text-slate-300"> · maison {maison}</span>}
+            {record > 0 && <span className="text-slate-400"> · {m.vous} {record}</span>}
+            {maison != null && maison > 0 && <span className="text-slate-400"> · {m.maison} {maison}</span>}
           </span>
         </div>
 
-        <svg viewBox={`0 0 ${LARGEUR} 110`} className="w-full" style={{ height: 118 }}>
-          <line x1="0" y1={SOL} x2={LARGEUR} y2={SOL} stroke={encre} strokeWidth="1.5" opacity="0.25" />
+        <svg viewBox={`0 0 ${R.largeur} 110`} className="w-full" aria-hidden
+          style={etroit ? { aspectRatio: `${R.largeur} / 110` } : { height: 118 }}>
+          <line x1="0" y1={SOL} x2={R.largeur} y2={SOL} stroke={encre} strokeWidth="1.5" opacity="0.25" />
           <g ref={piste} />
           <g ref={coureur}>
-            <g transform="translate(120 0)">
+            <g transform={`translate(${R.cx} 0)`}>
               {/* Le voyageur : la même silhouette que dans la marge, et sa
                   valise derrière lui. Aucun visage, ici non plus. */}
               <circle cx="13" cy={SOL - 50} r="7.5" fill={encre} />
@@ -223,29 +264,32 @@ export function Jeu({ accent, encre, hotel, onFermer }: {
         </svg>
 
         {fini && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#FDFCF8]/85">
-            <p className="text-sm font-semibold text-slate-700">{score} mètres</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#FDFCF8]/85" aria-live="polite">
+            <p className="text-sm font-semibold text-slate-700">{score} {m.metres}</p>
             {/* ⚠️ DISCRET, MÊME POUR UN RECORD. Une fanfare dans la marge d'une
                 page de chambre serait une publicité ; une ligne dorée suffit à
                 faire sourire celui qui vient de le battre. */}
             {nouveau ? (
               <p className="text-[12px] font-semibold" style={{ color: accent }}>
-                Nouveau record de la maison 🧳
+                {m.nouveau} 🧳
               </p>
             ) : maison != null && maison > 0 ? (
-              <p className="text-[12px] text-slate-400">
-                Record de la maison : {maison} m
+              <p className="text-[12px] text-slate-500">
+                {m.record}{en ? ':' : ' :'} {maison} m
               </p>
             ) : null}
-            <p className="mt-1 text-[12px] text-slate-400">Espace pour recommencer · Échap pour revenir</p>
+            <p className="mt-1 text-[12px] text-slate-500">{doigt ? m.encoreDoigt : m.encoreClavier}</p>
           </div>
         )}
 
-        <button onClick={(e) => { e.stopPropagation(); onFermer(); }}
-          className="absolute right-4 top-2 rounded-full px-2 py-0.5 text-[11px] text-slate-400 hover:text-slate-700">
-          fermer
+        {/* ⚠️ Le bouton arrête le geste AVANT le panneau : sans ça, fermer
+            ferait d'abord sauter (ou relancerait la partie). */}
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={onFermer}
+          className="absolute right-2 top-1.5 flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[12px] font-medium text-slate-500 hover:text-slate-800 md:right-4 md:top-0 md:text-[11px]">
+          {m.fermer}
         </button>
       </div>
     </div>
+    </>
   );
 }
