@@ -65,10 +65,13 @@ export type Dict = {
   roomSelected: string; roomsSelected: string; clickIfYours: string;
   // — mode 'plan' : l'hôtel en coupe, l'organisatrice remplit chambre par chambre
   planWho: string; planPeople: string; planToFill: string; planFilled: string; planClear: string; errDates: string;
+  // — les nuits à cliquer (remplacent les champs de date, illisibles en format américain)
+  yourNights: string; pickLastNight: string; nightFree: string; nightsFree: string;
 };
 
 export const T: Record<Lang, Dict> = {
   fr: {
+    yourNights: "Vos nuits", pickLastNight: "Touchez maintenant votre dernière nuit", nightFree: "nuit libre", nightsFree: "nuits libres",
     oups: "Oups", closed: "Les inscriptions sont closes pour ce groupe.",
     noGroup: "Ce lien ne correspond à aucun groupe.", noResa: "Cette réservation n'existe pas.",
     linkInvalid: "Lien invalide",
@@ -128,6 +131,7 @@ export const T: Record<Lang, Dict> = {
     clickIfYours: "cliquez si c’est votre réservation",
   },
   en: {
+    yourNights: "Your nights", pickLastNight: "Now tap your last night", nightFree: "night free", nightsFree: "nights free",
     oups: "Oops", closed: "Bookings are closed for this group.",
     noGroup: "This link doesn't match any group.", noResa: "This booking doesn't exist.",
     linkInvalid: "Invalid link",
@@ -187,6 +191,7 @@ export const T: Record<Lang, Dict> = {
     clickIfYours: "click if this is your booking",
   },
   es: {
+    yourNights: "Sus noches", pickLastNight: "Toque ahora su última noche", nightFree: "noche libre", nightsFree: "noches libres",
     oups: "Vaya", closed: "Las inscripciones están cerradas para este grupo.",
     noGroup: "Este enlace no corresponde a ningún grupo.", noResa: "Esta reserva no existe.",
     linkInvalid: "Enlace no válido",

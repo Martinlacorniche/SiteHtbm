@@ -184,6 +184,27 @@ function nightInRoomWindow(room: Room, n: string): boolean {
   return !(room.nuitsExclues || []).includes(n);
 }
 
+// Les nuits du groupe encore LIBRES sur cette chambre : offertes au bloc et pas déjà
+// prises par un autre séjour. Une chambre réservée du 10 au 12 reste réservable du 8
+// au 10 et du 12 au 14 — la base le permet depuis la migration 82 (contrainte
+// d'exclusion par plage), c'est l'écran qui la disait « Réservée » pour tout le monde.
+function nuitsLibres(room: Room, from: string, to: string): string[] {
+  return nightsBetween(from, to).filter(
+    (n) => nightInRoomWindow(room, n) && !(room.periodes || []).some((p) => n >= p.from && n < p.to),
+  );
+}
+
+// La plus longue suite de nuits consécutives parmi `libres`, en plage [from, to).
+// Sert de dates par défaut quand le séjour entier n'est plus possible.
+function plusLongueSuite(nuits: string[], libres: Set<string>): { from: string; to: string } | null {
+  let best: string[] = [], cur: string[] = [];
+  for (const n of nuits) {
+    if (libres.has(n)) { cur.push(n); if (cur.length > best.length) best = [...cur]; }
+    else cur = [];
+  }
+  return best.length ? { from: best[0], to: decaleJours(best[best.length - 1], 1) } : null;
+}
+
 function catRank(type: string | null): number {
   const t = (type || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (t.includes("single")) return 0;
@@ -335,20 +356,30 @@ function BookingView({ code }: { code: string }) {
       // voyait « Disponible », remplissait tout le formulaire, et le SERVEUR le rejetait
       // à la fin (« n'est pas proposée sur ces dates »).
       if (!groupe) return !r.taken;
-      return !r.taken && roomFreeFor(r, groupe.date_arrivee, groupe.date_depart);
+      // Mode 'plan' : l'organisatrice place une personne par chambre sur tout le séjour.
+      if (isPlan) return !r.taken && roomFreeFor(r, groupe.date_arrivee, groupe.date_depart);
+      // Mode 'simple' : une chambre est libre dès qu'il lui reste UNE nuit. Prise du 10
+      // au 12, elle se réserve encore du 8 au 10 — avant, tout le bloc la voyait
+      // « Réservée » (mariage Mathilde & Henry : 22 chambres sur 45, 14/12/2026).
+      return nuitsLibres(r, groupe.date_arrivee, groupe.date_depart).length > 0;
     },
-    [isPro, range, groupe],
+    [isPro, isPlan, range, groupe],
   );
+
+  // « Réservées » : en mode 'simple', toute chambre où quelqu'un dort, même si elle
+  // garde des nuits libres — c'est là qu'un invité vient retrouver la sienne. Une
+  // chambre peut donc compter à la fois parmi les disponibles et les réservées.
+  const estPrise = useCallback((r: Room) => (!isPro && !isPlan && r.taken) || !isFree(r), [isPro, isPlan, isFree]);
 
   const counts = useMemo(() => ({
     all: rooms.length,
     free: rooms.filter(r => isFree(r)).length,
-    taken: rooms.filter(r => !isFree(r)).length,
-  }), [rooms, isFree]);
+    taken: rooms.filter(r => estPrise(r)).length,
+  }), [rooms, isFree, estPrise]);
 
   // Regroupement hôtel → catégorie
   const sections = useMemo(() => {
-    const visible = rooms.filter(r => filter === "all" || (filter === "free" ? isFree(r) : !isFree(r)));
+    const visible = rooms.filter(r => filter === "all" || (filter === "free" ? isFree(r) : estPrise(r)));
     const byHotel = new Map<string, Room[]>();
     for (const r of visible) {
       const h = r.hotel || "";
@@ -369,7 +400,7 @@ function BookingView({ code }: { code: string }) {
       out.push({ hotel, cats });
     }
     return out;
-  }, [rooms, filter, isFree, lang]);
+  }, [rooms, filter, isFree, estPrise, lang]);
 
   // La coupe du bâtiment : les paliers empilés, LE PLUS HAUT EN PREMIER — on lit un
   // plan comme on regarde une façade. Null si une seule chambre n'a pas son palier :
@@ -432,7 +463,7 @@ function BookingView({ code }: { code: string }) {
     if (isPro) { unpick(r.id); return; }
     // Une chambre indisponible parce qu'elle n'est pas PROPOSÉE n'a pas d'occupant :
     // lui demander un code n'aurait aucun sens.
-    if (r.taken) { openResa(r); return; }
+    if (r.taken && !isFree(r)) { openResa(r); return; }
     if (!isFree(r) || groupe!.closed) return;
     setSelected(prev => { const n = new Set(prev); n.has(r.id) ? n.delete(r.id) : n.add(r.id); return n; });
   }
@@ -479,13 +510,14 @@ function BookingView({ code }: { code: string }) {
                   <div className="flex items-baseline gap-2.5 min-w-0">
                     <span aria-hidden className="self-stretch w-[3px] rounded-full shrink-0" style={{ background: GOLD }} />
                     <h3 className="font-serif font-semibold text-2xl leading-tight truncate" style={{ color: NAVY }}>{cat.name}</h3>
-                    <span className="text-xs font-medium text-slate-400 whitespace-nowrap shrink-0">{cat.rooms.filter(r => !r.taken).length} {t.availableShort}</span>
+                    <span className="text-xs font-medium text-slate-400 whitespace-nowrap shrink-0">{cat.rooms.filter(r => isFree(r)).length} {t.availableShort}</span>
                   </div>
                   {voitPrixPage && <span className="text-sm font-semibold whitespace-nowrap shrink-0" style={{ color: GOLD_INK }}>{euro(cat.tarif)}<span className="text-[11px] text-slate-400 font-normal"> {t.perNight}</span></span>}
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {cat.rooms.map((r, i) => (
                     <RoomBubble key={r.id} room={r} index={i} selected={selected.has(r.id)} free={isFree(r)}
+                      libres={r.taken && isFree(r) ? nuitsLibres(r, groupe.date_arrivee, groupe.date_depart).length : undefined}
                       planVisible={groupe.plan_visible} disabled={groupe.closed && !r.taken} onClick={() => toggle(r)} />
                   ))}
                 </div>
@@ -889,29 +921,34 @@ function Hero({ groupe }: { groupe: GroupeMeta }) {
   );
 }
 
-function RoomBubble({ room, index, selected, planVisible, disabled, free, onClick }: {
-  room: Room; index: number; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean; onClick: () => void;
+function RoomBubble({ room, index, selected, planVisible, disabled, free, libres, onClick }: {
+  room: Room; index: number; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean;
+  // Chambre déjà prise certaines nuits seulement : combien il en reste.
+  libres?: number; onClick: () => void;
 }) {
   const t = useT();
-  const muted = room.taken || disabled || !free;
+  // « Réservée » = plus AUCUNE nuit libre. Une chambre prise en partie reste une
+  // chambre libre, avec ses nuits restantes dites sous la carte.
+  const complet = room.taken && !free;
+  const muted = complet || disabled || !free;
   return (
-    <motion.button type="button" onClick={onClick} disabled={disabled && !room.taken}
+    <motion.button type="button" onClick={onClick} disabled={disabled && !complet}
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.03, 0.3), type: "spring", stiffness: 380, damping: 30 }}
-      whileTap={muted && !room.taken ? {} : { scale: 0.96 }}
+      whileTap={muted && !complet ? {} : { scale: 0.96 }}
       // Une chambre prise doit se voir SANS lire l'étiquette : fond gris, contenu
       // estompé et un TAMPON en travers. Le `opacity: .7` d'origine se distinguait
       // à peine d'une chambre libre, et le gris seul ne suffisait toujours pas —
       // on cliquait au hasard (Martin, 27/08).
       className="relative text-left rounded-2xl border p-3 transition shadow-sm overflow-hidden"
       style={{
-        background: room.taken ? "#f1f5f9" : !free ? "#fafafa" : "#fff",
-        borderColor: selected ? NAVY : room.taken ? "#cbd5e1" : "rgba(0,78,124,.16)",
+        background: complet ? "#f1f5f9" : !free ? "#fafafa" : "#fff",
+        borderColor: selected ? NAVY : complet ? "#cbd5e1" : "rgba(0,78,124,.16)",
         boxShadow: selected ? `0 0 0 2px ${NAVY}` : undefined,
-        opacity: !room.taken && !free ? 0.6 : 1,
+        opacity: !complet && !free ? 0.6 : 1,
       }}>
       {selected && <span className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-white z-20" style={{ background: NAVY }}><Check className="w-3 h-3" /></span>}
-      {room.taken && !selected && (
+      {complet && !selected && (
         // Le tampon du cachet : incliné, encadré, par-dessus tout le reste. Il
         // reste lisible en trois langues (t.booked), d'où le `whitespace-nowrap`.
         <span className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
@@ -927,18 +964,22 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, onClic
           </span>
         </span>
       )}
-      <p className={`font-serif font-semibold text-lg leading-none ${room.taken ? "text-slate-400" : "text-slate-800"}`}>{room.numero}</p>
-      <div className={`flex items-center gap-1 mt-2 flex-wrap ${room.taken ? "opacity-40" : ""}`}>
+      <p className={`font-serif font-semibold text-lg leading-none ${complet ? "text-slate-400" : "text-slate-800"}`}>{room.numero}</p>
+      <div className={`flex items-center gap-1 mt-2 flex-wrap ${complet ? "opacity-40" : ""}`}>
         <Pill><Users className="w-3 h-3" /> {room.pax_max}</Pill>
         {room.twinable && <Pill><BedDouble className="w-3 h-3" /> {t.twin}</Pill>}
       </div>
       <div className="mt-2 pt-2 border-t border-slate-200/70">
-        {room.taken
+        {complet
           ? <span className="text-[11px] font-medium text-slate-500">{planVisible && room.occupant ? room.occupant : t.booked}</span>
           : !free
           // Ni réservée ni libre : le staff a retiré des nuits du bloc sur cette chambre.
           ? <span className="text-[11px] text-slate-400">{t.notOffered}</span>
-          : <span className="text-[11px] font-medium" style={{ color: NAVY }}>{selected ? t.selected : t.available}</span>}
+          : <span className="text-[11px] font-medium" style={{ color: NAVY }}>{selected ? t.selected : libres ? `${libres} ${libres > 1 ? t.nightsFree : t.nightFree}` : t.available}</span>}
+        {/* Prise en partie : on dit aussi QUI y dort déjà, comme sur une chambre réservée. */}
+        {!complet && libres && planVisible && room.occupant && (
+          <span className="block text-[10px] text-slate-400 truncate mt-0.5">{room.occupant}</span>
+        )}
       </div>
     </motion.button>
   );
@@ -1168,22 +1209,8 @@ function PlanSheet({ code, groupe, room, onClose, onDone }: {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>{t.arrival}</Label>
-            <input type="date" value={da} min={groupe.date_arrivee}
-              max={nuitsMin ? decaleJours(groupe.date_depart, -nuitsMin) : groupe.date_depart}
-              onChange={(e) => setDa(e.target.value)}
-              className="w-full h-11 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400" />
-          </div>
-          <div>
-            <Label>{t.departure}</Label>
-            <input type="date" value={dd} max={groupe.date_depart}
-              min={nuitsMin ? decaleJours(da, nuitsMin) : groupe.date_arrivee}
-              onChange={(e) => setDd(e.target.value)}
-              className="w-full h-11 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400" />
-          </div>
-        </div>
+        <ChoixNuits from={da} to={dd} debut={groupe.date_arrivee} fin={groupe.date_depart}
+          nuitsMin={nuitsMin} onChange={(r) => { setDa(r.from); setDd(r.to); }} />
 
         {nuitsMin > 0 && (
           <p className="text-xs text-slate-500">
@@ -1221,8 +1248,25 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
   const isPro = groupe.mode_vue === "pro";
   // L'email n'est exigé qu'en mode simple, ou si un règlement en ligne l'attend (Stripe l'envoie).
   const emailRequis = !isPro || groupe.mode_paiement === "immediat" || groupe.mode_paiement === "differe" || groupe.mode_paiement === "garantie";
-  const [da, setDa] = useState(initRange?.from || groupe.date_arrivee);
-  const [dd, setDd] = useState(initRange?.to || groupe.date_depart);
+  // Mode 'simple' : les nuits déjà prises sur l'une des chambres choisies. Elles se
+  // grisent dans le choix des nuits, et les dates par défaut les évitent.
+  const bloquees = useMemo(() => {
+    const out = new Set<string>();
+    if (isPro) return out;
+    for (const r of rooms) {
+      const libres = new Set(nuitsLibres(r, groupe.date_arrivee, groupe.date_depart));
+      for (const n of nightsBetween(groupe.date_arrivee, groupe.date_depart)) if (!libres.has(n)) out.add(n);
+    }
+    return out;
+  }, [isPro, rooms, groupe.date_arrivee, groupe.date_depart]);
+  const plageInitiale = initRange
+    || (bloquees.size
+      ? plusLongueSuite(nightsBetween(groupe.date_arrivee, groupe.date_depart),
+          new Set(nightsBetween(groupe.date_arrivee, groupe.date_depart).filter((n) => !bloquees.has(n))))
+      : null)
+    || { from: groupe.date_arrivee, to: groupe.date_depart };
+  const [da, setDa] = useState(plageInitiale.from);
+  const [dd, setDd] = useState(plageInitiale.to);
   /* 🔴 LE SÉJOUR MINIMUM N'ÉTAIT PAS DANS CE FORMULAIRE. En mode « simple »,
    * c'est pourtant le seul écran où l'invité choisit ses dates : les champs
    * n'étaient bornés par rien, il posait deux nuits, et ne découvrait la règle
@@ -1314,6 +1358,7 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
     if (pin && !/^\d{4}$/.test(pin)) return setErr(t.errPinDigits);
     if (pin && pin !== pin2) return setErr(t.errPinMatch);
     if (!cgv) return setErr(t.errTerms);
+    if (!isPro && nightsBetween(da, dd).some((n) => bloquees.has(n))) return setErr(t.errDates);
     setSubmitting(true);
     try {
       const res = await fetch(`/api/groupe/${code}/reserve`, {
@@ -1391,13 +1436,9 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
         <FInput label={emailRequis ? t.email : t.emailOptional} value={email} onChange={(v) => { setEmail(v); setEmailAck(false); }} placeholder="lea@exemple.fr" type="email" />
         <FInput label={t.phone} value={tel} onChange={setTel} placeholder="06 12 34 56 78" type="tel" />
         {!isPro && (
-          <div className="grid grid-cols-2 gap-3">
-            <FDate label={t.arrival} value={da} min={groupe.date_arrivee}
-              max={nuitsMin ? decaleJours(groupe.date_depart, -nuitsMin) : groupe.date_depart} onChange={setDa} />
-            <FDate label={t.departure} value={dd}
-              min={nuitsMin ? decaleJours(da, nuitsMin) : groupe.date_arrivee}
-              max={groupe.date_depart} onChange={setDd} />
-          </div>
+          <ChoixNuits from={da} to={dd} debut={groupe.date_arrivee} fin={groupe.date_depart}
+            bloquees={bloquees} nuitsMin={nuitsMin}
+            onChange={(r) => { setDa(r.from); setDd(r.to); }} />
         )}
         {!isPro && nuitsMin > 0 && (
           <p className="text-xs text-slate-500 -mt-1">Séjour de {nuitsMin} nuits minimum.</p>
@@ -1879,13 +1920,8 @@ function ManageView({ token }: { token: string }) {
                           <FInput label={t.firstName} value={ePrenom} onChange={setEPrenom} placeholder="Léa" />
                           <FInput label={t.lastName} value={eNom} onChange={setENom} placeholder="Dupont" />
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <FDate label="Arrivée" value={da} min={groupe.date_arrivee}
-                            max={nuitsMin ? decaleJours(groupe.date_depart, -nuitsMin) : groupe.date_depart} onChange={setDa} />
-                          <FDate label="Départ" value={dd}
-                            min={nuitsMin ? decaleJours(da, nuitsMin) : groupe.date_arrivee}
-                            max={groupe.date_depart} onChange={setDd} />
-                        </div>
+                        <ChoixNuits from={da} to={dd} debut={groupe.date_arrivee} fin={groupe.date_depart}
+                          nuitsMin={nuitsMin} onChange={(x) => { setDa(x.from); setDd(x.to); }} />
                         {r.twinable && (
                           <div>
                             <Label>{t.beds}</Label>
@@ -2002,9 +2038,78 @@ function Label({ children }: { children: React.ReactNode }) { return <span class
 function FInput({ label, value, onChange, placeholder, type = "text" }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
   return <label className="block"><Label>{label}</Label><input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="w-full border border-slate-200 rounded-xl px-3 h-11 text-sm bg-white outline-none focus:border-slate-400" /></label>;
 }
-function FDate({ label, value, onChange, min, max }: { label: string; value: string; onChange: (v: string) => void; min?: string; max?: string }) {
-  return <label className="block"><Label>{label}</Label><input type="date" value={value} min={min} max={max} onChange={e => onChange(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3 h-11 text-sm bg-white outline-none focus:border-slate-400" /></label>;
+/* 🌙 LES NUITS SE CLIQUENT, ELLES NE SE TAPENT PLUS.
+ * Deux champs de date pré-remplis sur tout le séjour, au format du navigateur : une
+ * invitée à New York voyait « 09/08/2027 → 09/14/2027 », lisait « 6 nuits
+ * obligatoires », et tapait le jour dans la case du mois (Mathilde, 14/12/2026).
+ * Ici chaque nuit est un bouton daté en toutes lettres : un clic pose l'arrivée, le
+ * second la dernière nuit. Les nuits déjà prises sur une des chambres choisies sont
+ * grisées. */
+function ChoixNuits({ from, to, debut, fin, bloquees, nuitsMin, onChange }: {
+  from: string; to: string; debut: string; fin: string;
+  bloquees?: Set<string>; nuitsMin?: number;
+  onChange: (r: { from: string; to: string }) => void;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const [ancre, setAncre] = useState<string | null>(null);
+  const nuits = useMemo(() => nightsBetween(debut, fin), [debut, fin]);
+  const choisies = useMemo(() => new Set(nightsBetween(from, to)), [from, to]);
+  const pris = (n: string) => !!bloquees?.has(n);
+  const jour = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T00:00:00").toLocaleDateString(LOCALE[lang], o);
+  const mini = Math.max(1, nuitsMin || 0);
+
+  function clic(n: string) {
+    if (pris(n)) return;
+    // Second clic, après l'arrivée : la dernière nuit. Toutes celles d'entre-deux
+    // doivent être libres, sinon on repart de cette nuit-là.
+    if (ancre && n >= ancre && !nightsBetween(ancre, decaleJours(n, 1)).some(pris)) {
+      let fin2 = decaleJours(n, 1);
+      // Séjour minimum : on allonge d'office plutôt que de laisser le serveur refuser.
+      const plancher = decaleJours(ancre, mini);
+      if (fin2 < plancher && plancher <= fin && !nightsBetween(ancre, plancher).some(pris)) fin2 = plancher;
+      onChange({ from: ancre, to: fin2 });
+      setAncre(null);
+      return;
+    }
+    setAncre(n);
+    const plancher = decaleJours(n, mini);
+    onChange({ from: n, to: plancher <= fin && !nightsBetween(n, plancher).some(pris) ? plancher : decaleJours(n, 1) });
+  }
+
+  const nb = nightsBetween(from, to).length;
+  return (
+    <div>
+      <Label>{t.yourNights}</Label>
+      <div className="flex flex-wrap gap-1.5">
+        {nuits.map((n) => {
+          const on = choisies.has(n);
+          const off = pris(n);
+          return (
+            <button key={n} type="button" onClick={() => clic(n)} disabled={off}
+              aria-pressed={on}
+              className="min-w-[64px] rounded-xl border px-2.5 py-1.5 text-center transition disabled:cursor-not-allowed"
+              style={{
+                borderColor: on ? NAVY : "rgba(0,78,124,.16)",
+                background: on ? NAVY : off ? "#f1f5f9" : "#fff",
+                color: on ? "#fff" : off ? "#cbd5e1" : "#334155",
+                textDecoration: off ? "line-through" : undefined,
+              }}>
+              <span className="block text-[10px] uppercase tracking-wide opacity-80">{jour(n, { weekday: "short" })}</span>
+              <span className="block text-sm font-semibold leading-tight">{jour(n, { day: "numeric", month: "short" })}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs mt-2" style={{ color: ancre ? GOLD_INK : "#64748b" }}>
+        {ancre
+          ? t.pickLastNight
+          : <>{t.arrival} <b>{jour(from, { weekday: "short", day: "numeric", month: "long" })}</b> → {t.departure} <b>{jour(to, { weekday: "short", day: "numeric", month: "long" })}</b> · {nb} {nb > 1 ? t.nights : t.night}</>}
+      </p>
+    </div>
+  );
 }
+
 function PinInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return <input inputMode="numeric" maxLength={4} value={value} onChange={e => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" className="w-full border border-slate-200 rounded-xl px-3 h-11 text-center tracking-[0.4em] font-semibold text-slate-800 bg-white outline-none focus:border-slate-400 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal" />;
 }
