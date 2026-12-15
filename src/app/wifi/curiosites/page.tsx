@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { Playfair_Display, Inter } from "next/font/google";
-import { ArrowLeft, Clock, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/lib/supabase";
+// LES CURIOSITÉS DE LA CORNICHE. L'en-tête et le pied viennent de
+// `components/portail/SousPage.tsx` ; le détail d'un objet s'ouvre dans la même
+// feuille que les tuiles du portail — la grille ne se décale plus.
 
-const serif = Playfair_Display({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-serif" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+import React, { useEffect, useState } from "react";
+import Image from "next/image";
+import { CalendarCheck, Check, Clock, HeartHandshake } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { supabase } from "@/lib/supabase";
+import { Feuille } from "@/components/portail/Portail";
+import { Carte, PiedSousPage, SousPage, useLangPortail } from "@/components/portail/SousPage";
 
 type CurioItem = {
   id: string;
@@ -24,8 +25,6 @@ type CurioItem = {
   duree_heures: number;
   prix_reservation: number;
 };
-
-type Lang = "fr" | "en";
 
 const T = {
   fr: {
@@ -59,33 +58,30 @@ const T = {
 } as const;
 
 const TAG_COLORS: Record<string, string> = {
-  tech:        "bg-blue-50 text-blue-600",
-  waterproof:  "bg-cyan-50 text-cyan-600",
-  détente:     "bg-purple-50 text-purple-600",
-  detente:     "bg-purple-50 text-purple-600",
-  lecture:     "bg-amber-50 text-amber-600",
-  sport:       "bg-green-50 text-green-600",
-  musique:     "bg-pink-50 text-pink-600",
-  photo:       "bg-orange-50 text-orange-600",
-  "bien-être": "bg-rose-50 text-rose-600",
+  tech:        "bg-blue-50 text-blue-700",
+  waterproof:  "bg-cyan-50 text-cyan-700",
+  détente:     "bg-purple-50 text-purple-700",
+  detente:     "bg-purple-50 text-purple-700",
+  lecture:     "bg-amber-50 text-amber-700",
+  sport:       "bg-green-50 text-green-700",
+  musique:     "bg-pink-50 text-pink-700",
+  photo:       "bg-orange-50 text-orange-700",
+  "bien-être": "bg-rose-50 text-rose-700",
 };
 
 function tagColor(tag: string) {
-  return TAG_COLORS[tag.toLowerCase()] ?? "bg-slate-100 text-slate-500";
+  return TAG_COLORS[tag.toLowerCase()] ?? "bg-slate-100 text-slate-600";
 }
 
 export default function CuriositesPage() {
-  const [lang, setLang] = useState<Lang>("fr");
+  const reduced = useReducedMotion();
+  const [lang, setLang] = useLangPortail();
   const [items, setItems] = useState<CurioItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
   const t = T[lang];
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("wifi-lang") : null;
-    if (saved === "en" || saved === "fr") setLang(saved);
-    else if (typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith("fr")) setLang("en");
-
     supabase.from("wifi_curiosites").select("*").order("ordre")
       .then(({ data }) => {
         if (data) setItems(data);
@@ -93,165 +89,88 @@ export default function CuriositesPage() {
       });
   }, []);
 
-  const toggleLang = () => {
-    const next: Lang = lang === "fr" ? "en" : "fr";
-    setLang(next);
-    if (typeof window !== "undefined") localStorage.setItem("wifi-lang", next);
-  };
-
-  const toggle = (id: string) => setOpenId(prev => prev === id ? null : id);
   const nom = (i: CurioItem) => (lang === "en" && i.nom_en) || i.nom;
   const desc = (i: CurioItem) => (lang === "en" && i.description_en) || i.description;
+  const ouvert = items.find((i) => i.id === openId) ?? null;
 
   return (
-    <div className={`${serif.variable} ${sans.variable} min-h-screen bg-cream`}>
-      <div className="flex flex-col items-center px-4 pt-10 pb-12">
+    <SousPage retour="/wifi" retourTexte={t.back} hotel={t.hotel} titre={t.title} sousTitre={t.subtitle} lang={lang} onLang={setLang}>
 
-        {/* ── HEADER ── */}
-        <div className="w-full max-w-sm mb-6">
-          <Link href="/wifi" className="inline-flex items-center gap-1.5 text-slate-400 text-sm mb-6 hover:text-slate-700 transition" style={{ fontFamily: "var(--font-sans)" }}>
-            <ArrowLeft size={15} /> {t.back}
-          </Link>
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-slate-400" style={{ fontFamily: "var(--font-sans)" }}>
-              {t.hotel}
-            </p>
-            <button
-              onClick={toggleLang}
-              className="text-[10px] font-semibold tracking-widest text-gold-ink/90 hover:text-gold-ink transition px-2 py-0.5 border border-gold/30 rounded-full shrink-0"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {lang === "fr" ? "EN" : "FR"}
-            </button>
-          </div>
-          <h1 className="text-[2rem] font-semibold text-slate-900 leading-tight" style={{ fontFamily: "var(--font-serif)" }}>
-            {t.title}
-          </h1>
-          <p className="text-sm text-slate-500 mt-2" style={{ fontFamily: "var(--font-sans)" }}>
-            {t.subtitle}
-          </p>
-        </div>
+      {/* ── Comment ça marche ── */}
+      <Carte className="space-y-3.5 px-5 py-5">
+        <Regle icone={<Check size={15} strokeWidth={2.25} aria-hidden />}>
+          <strong className="font-semibold text-slate-900">{t.explainerFree[0]}</strong>{t.explainerFree[1]}
+        </Regle>
+        <Regle icone={<CalendarCheck size={15} aria-hidden />}>
+          {t.explainerResa[0]}<strong className="font-semibold text-slate-900">{t.explainerResa[1]}</strong>{t.explainerResa[2]}
+        </Regle>
+        <Regle icone={<HeartHandshake size={15} aria-hidden />}>{t.explainerTrust}</Regle>
+      </Carte>
 
-        {/* ── EXPLAINER ── */}
-        <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-100 shadow-sm p-4 mb-5 space-y-2.5" style={{ fontFamily: "var(--font-sans)" }}>
-          <div className="flex items-start gap-2.5 text-sm text-slate-600">
-            <span className="shrink-0">✅</span>
-            <span><strong>{t.explainerFree[0]}</strong>{t.explainerFree[1]}</span>
-          </div>
-          <div className="flex items-start gap-2.5 text-sm text-slate-600">
-            <span className="shrink-0">🔒</span>
-            <span>{t.explainerResa[0]}<strong>{t.explainerResa[1]}</strong>{t.explainerResa[2]}</span>
-          </div>
-          <div className="flex items-start gap-2.5 text-sm text-slate-600">
-            <span className="shrink-0">🙏</span>
-            <span>{t.explainerTrust}</span>
-          </div>
-        </div>
-
-        {/* ── GRILLE ── */}
-        <motion.div layout className="w-full max-w-sm grid grid-cols-2 gap-3">
-          {loading
-            ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="rounded-2xl bg-slate-100 aspect-square animate-pulse" />
-              ))
-            : items.map(item => {
-                const isOpen = openId === item.id;
-                const itemDesc = desc(item);
-                return (
-                  <motion.div
-                    key={item.id}
-                    layout
-                    className={isOpen ? "col-span-2" : "col-span-1"}
-                    style={{ borderRadius: 20 }}
-                    transition={{ layout: { type: "spring", stiffness: 360, damping: 32 } }}
-                  >
-                    <motion.div
-                      layout
-                      className={`relative overflow-hidden cursor-pointer select-none ${isOpen ? "h-48 rounded-t-[20px]" : "aspect-square rounded-[20px]"}`}
-                      style={{ boxShadow: "0 2px 14px rgba(0,0,0,0.10)" }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => toggle(item.id)}
-                    >
-                      {item.image_url ? (
-                        <Image src={item.image_url} alt={nom(item)} fill className="object-cover" sizes="(max-width:640px) 50vw,200px" />
-                      ) : (
-                        <div className="absolute inset-0 bg-cream flex items-center justify-center text-5xl">
-                          {item.emoji ?? "📦"}
-                        </div>
-                      )}
-
-                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/5 to-black/50" />
-
-                      <AnimatePresence>
-                        {isOpen && (
-                          <motion.button
-                            initial={{ opacity: 0, scale: 0.7 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.7 }}
-                            className="absolute top-3 left-3 bg-black/30 backdrop-blur-sm text-white rounded-full p-1.5"
-                            onClick={e => { e.stopPropagation(); setOpenId(null); }}
-                          >
-                            <X size={13} />
-                          </motion.button>
-                        )}
-                      </AnimatePresence>
-
-                      <div className="absolute bottom-3 left-3 right-3">
-                        <p className="font-semibold text-white text-sm leading-tight drop-shadow-md" style={{ fontFamily: "var(--font-sans)" }}>
-                          {nom(item)}
-                        </p>
-                      </div>
-                    </motion.div>
-
-                    <AnimatePresence>
-                      {isOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.25, ease: "easeInOut" }}
-                          className="overflow-hidden bg-white rounded-b-[20px] shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
-                        >
-                          <div className="px-5 py-4 space-y-3">
-                            {(item.tags ?? []).length > 0 && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {(item.tags ?? []).map(tag => (
-                                  <span key={tag} className={`text-[10px] font-medium rounded-full px-2.5 py-0.5 ${tagColor(tag)}`}>{tag}</span>
-                                ))}
-                              </div>
-                            )}
-
-                            {itemDesc && (
-                              <p className="text-sm text-slate-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                                {itemDesc}
-                              </p>
-                            )}
-
-                            <div className="flex items-center gap-4 text-xs text-slate-400 pt-1" style={{ fontFamily: "var(--font-sans)" }}>
-                              <span className="flex items-center gap-1.5"><Clock size={12} />{t.max(item.duree_heures)}</span>
-                              {item.prix_reservation > 0 && (
-                                <span className="text-gold-ink font-semibold">{t.resa} : {item.prix_reservation} €</span>
-                              )}
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                );
-              })
-          }
-        </motion.div>
-
-        {/* ── CTA ── */}
-        <div className="w-full max-w-sm mt-5 bg-white rounded-2xl border border-slate-100 shadow-sm p-5 text-center">
-          <p className="font-semibold text-slate-900 text-sm" style={{ fontFamily: "var(--font-serif)" }}>{t.cta_title}</p>
-          <p className="text-xs text-slate-400 mt-1 mb-4" style={{ fontFamily: "var(--font-sans)" }}>{t.cta_desc}</p>
-          <Link href="/wifi" className="btn btn-or px-5 py-2.5 text-xs" style={{ fontFamily: "var(--font-sans)" }}>
-            {t.cta_home}
-          </Link>
-        </div>
+      {/* ── Les objets ── */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4">
+        {loading
+          ? Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-900/5">
+                <div className="aspect-square animate-pulse bg-slate-100" />
+                <div className="h-[52px]" />
+              </div>
+            ))
+          : items.map((item, i) => (
+              <motion.button key={item.id} type="button" onClick={() => setOpenId(item.id)} aria-haspopup="dialog"
+                className="group flex flex-col overflow-hidden rounded-2xl bg-white text-left shadow-[0_1px_2px_rgba(1,58,92,0.06)] ring-1 ring-slate-900/[0.06] transition-shadow hover:shadow-[0_12px_28px_-12px_rgba(1,58,92,0.3)]"
+                initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: reduced ? 0 : Math.min(i, 8) * 0.04, ease: [0.23, 1, 0.32, 1] }}
+                whileTap={reduced ? undefined : { scale: 0.98 }}>
+                <span className="relative block aspect-square w-full overflow-hidden bg-slate-100">
+                  {item.image_url ? (
+                    <Image src={item.image_url} alt="" fill className="object-cover" loading={i < 2 ? "eager" : "lazy"}
+                      sizes="(max-width: 640px) 46vw, 210px" />
+                  ) : (
+                    <span className="absolute inset-0 flex items-center justify-center bg-cream text-5xl" aria-hidden>{item.emoji ?? "📦"}</span>
+                  )}
+                </span>
+                <span className="flex min-h-[52px] flex-1 items-center px-3.5 py-2.5 text-[14.5px] font-semibold leading-tight text-slate-900">
+                  {nom(item)}
+                </span>
+              </motion.button>
+            ))}
       </div>
+
+      <PiedSousPage titre={t.cta_title} texte={t.cta_desc} lien={t.cta_home} retour="/wifi" />
+
+      <AnimatePresence>
+        {ouvert && (
+          <Feuille key={ouvert.id} titre={nom(ouvert)} accroche="" image={ouvert.image_url} cadrage={{}}
+            fermer={lang === "en" ? "Close" : "Fermer"} onFermer={() => setOpenId(null)}>
+            <div className="space-y-4">
+              {(ouvert.tags ?? []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(ouvert.tags ?? []).map((tag) => (
+                    <span key={tag} className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${tagColor(tag)}`}>{tag}</span>
+                  ))}
+                </div>
+              )}
+              {desc(ouvert) && <p className="whitespace-pre-line text-[15px] leading-relaxed text-slate-600">{desc(ouvert)}</p>}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-[14px] text-slate-600">
+                <span className="flex items-center gap-1.5"><Clock size={14} aria-hidden />{t.max(ouvert.duree_heures)}</span>
+                {ouvert.prix_reservation > 0 && (
+                  <span className="font-semibold text-gold-ink">{t.resa} : {ouvert.prix_reservation} €</span>
+                )}
+              </div>
+            </div>
+          </Feuille>
+        )}
+      </AnimatePresence>
+    </SousPage>
+  );
+}
+
+function Regle({ icone, children }: { icone: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 text-[14.5px] leading-snug text-slate-600">
+      <span className="mt-px flex size-7 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold-ink">{icone}</span>
+      <span className="pt-0.5">{children}</span>
     </div>
   );
 }

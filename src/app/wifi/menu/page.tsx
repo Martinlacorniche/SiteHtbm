@@ -1,13 +1,8 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Playfair_Display, Inter } from "next/font/google";
-import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-
-const serif = Playfair_Display({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-serif" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+import { Carte, PiedSousPage, SousPage, TitreCarte, useLangPortail } from "@/components/portail/SousPage";
 
 type MenuItem = {
   id: string;
@@ -17,8 +12,6 @@ type MenuItem = {
   actif: boolean;
   ordre: number;
 };
-
-type Lang = "fr" | "en";
 
 const T = {
   fr: {
@@ -70,7 +63,9 @@ const T = {
 } as const;
 
 export default function MenuPage() {
-  const [lang, setLang] = useState<Lang>("fr");
+  const [lang, setLang] = useLangPortail();
+  /* ⚠️ La date se lit APRÈS le montage : la page est pré-rendue. */
+  const [jour, setJour] = useState<Date | null>(null);
   const [bases, setBases] = useState<MenuItem[]>([]);
   const [garnitures, setGarnitures] = useState<MenuItem[]>([]);
   const [desserts, setDesserts] = useState<MenuItem[]>([]);
@@ -81,10 +76,7 @@ export default function MenuPage() {
   const t = T[lang];
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("wifi-lang") : null;
-    if (saved === "en" || saved === "fr") setLang(saved);
-    else if (typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith("fr")) setLang("en");
-
+    setJour(new Date());
     Promise.all([
       supabase.from("wifi_menu").select("*").eq("hotel_id", "f9d59e56-9a2f-433e-bcf4-f9753f105f32").eq("actif", true).order("ordre"),
       supabase.from("wifi_tiles").select("config").eq("slug", "menu").eq("hotel_id", "f9d59e56-9a2f-433e-bcf4-f9753f105f32").single(),
@@ -103,202 +95,127 @@ export default function MenuPage() {
     });
   }, []);
 
-  const toggleLang = () => {
-    const next: Lang = lang === "fr" ? "en" : "fr";
-    setLang(next);
-    if (typeof window !== "undefined") localStorage.setItem("wifi-lang", next);
-  };
-
   const nom = (i: MenuItem) => (lang === "en" && i.nom_en) || i.nom;
   const hasPlat = bases.length > 0 || garnitures.length > 0;
 
+  const LIGNE = "py-3 text-center text-[15px] text-slate-800";
+
   return (
-    <div className={`${serif.variable} ${sans.variable} min-h-screen bg-cream md:bg-transparent`}>
-      <div className="flex flex-col items-center px-4 pt-10 pb-12">
-
-        <div className="w-full max-w-sm md:max-w-4xl mb-8 text-center">
-          <Link
-            href="/wifi"
-            className="inline-flex items-center gap-1.5 text-slate-400 text-sm mb-6 hover:text-slate-700 transition"
-            style={{ fontFamily: "var(--font-sans)" }}
-          >
-            <ArrowLeft size={15} /> {t.back}
-          </Link>
-          <p className="text-[10px] uppercase tracking-[0.22em] text-slate-400 mb-2" style={{ fontFamily: "var(--font-sans)" }}>
-            {t.hotel}
-          </p>
-          <h1 className="text-[2rem] font-semibold text-slate-900 leading-tight" style={{ fontFamily: "var(--font-serif)" }}>
-            {t.title}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1 mb-4" style={{ fontFamily: "var(--font-sans)" }}>
-            {new Date().toLocaleDateString(t.dateLocale, { weekday: "long", day: "numeric", month: "long" })}
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <div className="h-px w-8 bg-gold/50" />
-            <button
-              onClick={toggleLang}
-              className="text-[10px] font-semibold tracking-widest text-gold-ink/90 hover:text-gold-ink transition px-1"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {lang === "fr" ? "EN" : "FR"}
-            </button>
-            <div className="h-px w-8 bg-gold/50" />
-          </div>
+    <SousPage retour="/wifi" retourTexte={t.back} hotel={t.hotel} titre={t.title} large
+      sousTitre={jour ? jour.toLocaleDateString(t.dateLocale, { weekday: "long", day: "numeric", month: "long" }) : undefined}
+      lang={lang} onLang={setLang}>
+      {loading ? (
+        <div className="flex flex-col gap-4 md:flex-row">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="h-32 animate-pulse rounded-3xl bg-white ring-1 ring-slate-900/[0.06] md:flex-1" />
+          ))}
         </div>
+      ) : !hasPlat && desserts.length === 0 ? (
+        <Carte className="p-7 text-center">
+          <p className="text-[15px] text-slate-600">{t.empty}</p>
+        </Carte>
+      ) : (
+        <div className="flex flex-col gap-4">
 
-        <div className="w-full max-w-sm md:max-w-4xl space-y-3">
-          {loading ? (
-            <div className="flex flex-col md:flex-row gap-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl border border-slate-100 h-32 animate-pulse md:flex-1" />
-              ))}
-            </div>
-          ) : !hasPlat && desserts.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 text-center">
-              <p className="text-slate-400 text-sm" style={{ fontFamily: "var(--font-sans)" }}>
-                {t.empty}
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3 md:gap-4">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start">
 
-              <div className="flex flex-col md:flex-row md:items-start gap-3 md:gap-4">
+          {hasPlat && (
+            <Carte className="md:flex-[2]">
+              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.plat}</TitreCarte></div>
 
-              {hasPlat && (
-                <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-100 md:flex-[2]">
-                  <div className="px-4 py-3 border-b border-slate-100 text-center">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gold-ink" style={{ fontFamily: "var(--font-sans)" }}>
-                      {t.plat}
-                    </span>
-                  </div>
-
-                  {/* 🔑 L'ASSIETTE QUI SE COMPOSE. Deux colonnes et un « + » ne
-                      disaient pas ce qu'il fallait faire : l'écran listait des
-                      plats, le client lisait une carte. Ici l'assiette se
-                      remplit sous ses yeux — la base se pose, puis
-                      l'accompagnement — et « j'en prends un de chaque » se
-                      comprend sans lire une ligne. */}
-                  {bases.length > 0 && garnitures.length > 0 && (
-                    <Composition legende={t.compose} />
-                  )}
-
-                  <div className="flex flex-col md:flex-row md:items-stretch">
-
-                    {bases.length > 0 && (
-                      <div className="md:flex-1 md:self-start py-2">
-                        <Colonne n={1} titre={t.chooseBase} quoi="base" />
-                        <ul className="px-4">
-                          {bases.map((item, idx) => (
-                            <li key={item.id}
-                              className={`py-2.5 text-center text-sm text-slate-700 ${idx > 0 ? "border-t border-slate-100" : ""}`}
-                              style={{ fontFamily: "var(--font-sans)" }}>
-                              {nom(item)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {bases.length > 0 && garnitures.length > 0 && (
-                      <>
-                        <div className="md:hidden flex items-center gap-3 px-4 py-1">
-                          <div className="h-px flex-1 bg-slate-100" />
-                          <span className="text-xl font-light text-slate-300">+</span>
-                          <div className="h-px flex-1 bg-slate-100" />
-                        </div>
-                        {/* ⚠️ LE « + » SE CALE EN HAUT. Centré sur la hauteur de
-                            la rangée, il descendait au milieu du vide laissé par
-                            la colonne la plus courte — et ne reliait plus rien. */}
-                        <div className="hidden md:flex flex-col items-center self-start px-3 pt-[62px]">
-                          <span className="text-3xl font-light text-slate-300">+</span>
-                        </div>
-                      </>
-                    )}
-
-                    {garnitures.length > 0 && (
-                      <div className="md:flex-1 md:self-start py-2">
-                        <Colonne n={bases.length === 0 ? 1 : 2}
-                          titre={bases.length === 0 ? t.sideOnly : t.sideWith} quoi="accomp" />
-                        <ul className="px-4 pb-2">
-                          {garnitures.map((item, idx) => (
-                            <li key={item.id}
-                              className={`py-2.5 text-center text-sm text-slate-700 ${idx > 0 ? "border-t border-slate-100" : ""}`}
-                              style={{ fontFamily: "var(--font-sans)" }}>
-                              {nom(item)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                </div>
+              {/* 🔑 L'ASSIETTE QUI SE COMPOSE. Deux colonnes et un « + » ne
+                  disaient pas ce qu'il fallait faire : l'écran listait des
+                  plats, le client lisait une carte. Ici l'assiette se
+                  remplit sous ses yeux — la base se pose, puis
+                  l'accompagnement — et « j'en prends un de chaque » se
+                  comprend sans lire une ligne. */}
+              {bases.length > 0 && garnitures.length > 0 && (
+                <Composition legende={t.compose} />
               )}
 
-              {desserts.length > 0 && (
-                <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-100 md:flex-1">
-                  <div className="px-4 py-3 border-b border-slate-100 text-center">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gold-ink" style={{ fontFamily: "var(--font-sans)" }}>
-                      {t.desserts}
-                    </span>
-                  </div>
-                  <ul className="px-4 py-1">
-                    {desserts.map((item, idx) => (
-                      <li key={item.id}
-                        className={`py-2.5 text-center text-sm text-slate-700 ${idx > 0 ? "border-t border-slate-100" : ""}`}
-                        style={{ fontFamily: "var(--font-sans)" }}>
-                        {nom(item)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div className="flex flex-col md:flex-row md:items-stretch">
 
+                {bases.length > 0 && (
+                  <div className="py-2 md:flex-1 md:self-start">
+                    <Colonne n={1} titre={t.chooseBase} quoi="base" />
+                    <ul className="px-5">
+                      {bases.map((item, idx) => (
+                        <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {bases.length > 0 && garnitures.length > 0 && (
+                  <>
+                    <div className="flex items-center gap-3 px-5 py-1 md:hidden">
+                      <div className="h-px flex-1 bg-slate-100" />
+                      <span className="text-xl font-light text-slate-400">+</span>
+                      <div className="h-px flex-1 bg-slate-100" />
+                    </div>
+                    {/* ⚠️ LE « + » SE CALE EN HAUT. Centré sur la hauteur de
+                        la rangée, il descendait au milieu du vide laissé par
+                        la colonne la plus courte — et ne reliait plus rien. */}
+                    <div className="hidden flex-col items-center self-start px-3 pt-[62px] md:flex">
+                      <span className="text-3xl font-light text-slate-400">+</span>
+                    </div>
+                  </>
+                )}
+
+                {garnitures.length > 0 && (
+                  <div className="py-2 md:flex-1 md:self-start">
+                    <Colonne n={bases.length === 0 ? 1 : 2}
+                      titre={bases.length === 0 ? t.sideOnly : t.sideWith} quoi="accomp" />
+                    <ul className="px-5 pb-2">
+                      {garnitures.map((item, idx) => (
+                        <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-
-              {(prixPlat || prixDessert || prixMenu) && (
-                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 text-center">
-                    <span className="text-xs font-semibold uppercase tracking-widest text-gold-ink" style={{ fontFamily: "var(--font-sans)" }}>
-                      {t.prices}
-                    </span>
-                  </div>
-                  <div className="md:flex md:divide-x md:divide-slate-50">
-                    {prixPlat && <PrixRow label={t.platAlone} prix={prixPlat} />}
-                    {prixDessert && <PrixRow label={t.dessertAlone} prix={prixDessert} />}
-                    {prixMenu && <PrixRow label={t.fullMenu} prix={prixMenu} highlight />}
-                  </div>
-                </div>
-              )}
-
-            </div>
+            </Carte>
           )}
 
-          <p className="text-center text-xs text-slate-400 py-2" style={{ fontFamily: "var(--font-sans)" }}>{t.note}</p>
+          {desserts.length > 0 && (
+            <Carte className="md:flex-1">
+              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.desserts}</TitreCarte></div>
+              <ul className="px-5 py-1">
+                {desserts.map((item, idx) => (
+                  <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
+                ))}
+              </ul>
+            </Carte>
+          )}
 
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 text-center">
-            <p className="font-semibold text-slate-900 text-sm" style={{ fontFamily: "var(--font-serif)" }}>{t.cta_title}</p>
-            <p className="text-xs text-slate-400 mt-1 mb-4" style={{ fontFamily: "var(--font-sans)" }}>
-              {t.cta_desc}
-            </p>
-            <Link
-              href="/wifi"
-              className="btn btn-or px-5 py-2.5 text-xs"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {t.cta_home}
-            </Link>
           </div>
+
+          {(prixPlat || prixDessert || prixMenu) && (
+            <Carte>
+              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.prices}</TitreCarte></div>
+              <div className="divide-y divide-slate-100 md:flex md:divide-x md:divide-y-0">
+                {prixPlat && <PrixRow label={t.platAlone} prix={prixPlat} />}
+                {prixDessert && <PrixRow label={t.dessertAlone} prix={prixDessert} />}
+                {prixMenu && <PrixRow label={t.fullMenu} prix={prixMenu} highlight />}
+              </div>
+            </Carte>
+          )}
+
         </div>
-      </div>
-    </div>
+      )}
+
+      <p className="px-2 text-center text-[13.5px] text-slate-600">{t.note}</p>
+
+      <PiedSousPage titre={t.cta_title} texte={t.cta_desc} lien={t.cta_home} retour="/wifi" />
+    </SousPage>
   );
 }
 
 function PrixRow({ label, prix, highlight }: { label: string; prix: string; highlight?: boolean }) {
   return (
-    <div className={`flex items-center justify-between px-4 py-3 text-sm md:flex-1 md:flex-col md:gap-1 md:text-center ${highlight ? "bg-gold/5" : ""}`} style={{ fontFamily: "var(--font-sans)" }}>
-      <span className={highlight ? "font-semibold text-slate-800" : "text-slate-500"}>{label}</span>
-      <span className={`font-semibold ${highlight ? "text-gold-ink" : "text-slate-800"}`}>
+    <div className={`flex items-center justify-between px-5 py-3.5 text-[15px] md:flex-1 md:flex-col md:gap-1 md:py-4 md:text-center ${highlight ? "bg-gold/[0.08]" : ""}`}>
+      <span className={highlight ? "font-semibold text-slate-900" : "text-slate-600"}>{label}</span>
+      <span className={`font-semibold tabular-nums ${highlight ? "text-gold-ink" : "text-slate-900"}`}>
         {prix.includes("€") ? prix : `${prix} €`}
       </span>
     </div>
@@ -345,9 +262,8 @@ function Colonne({ n, titre, quoi }: { n: number; titre: string; quoi?: 'base' |
        l'écrire une quatrième, c'était ne faire confiance à aucune des trois. */
     <div className="px-4 pt-2 pb-3 text-center">
       <div className="flex items-center justify-center gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold/15 text-[11px] font-semibold text-gold-ink"
-          style={{ fontFamily: "var(--font-sans)" }}>{n}</span>
-        <span className="text-[10.5px] uppercase tracking-widest text-slate-500" style={{ fontFamily: "var(--font-sans)" }}>
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold/15 text-[11px] font-semibold text-gold-ink">{n}</span>
+        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-600">
           {titre}
         </span>
         {/* Le dessin, à la source du trajet. `data-source` est ce que mesure le
@@ -493,8 +409,7 @@ function Composition({ legende }: { legende: string }) {
       <span data-vol="base" style={{ left: 'calc(50% - 52px)', top: 70 }}><DessinBase t={1.6} /></span>
       <span data-vol="accomp" style={{ left: 'calc(50% + 6px)', top: 66 }}><DessinAccomp t={1.6} /></span>
 
-      <p className="mt-2 text-[10px] uppercase tracking-widest text-slate-400"
-        style={{ fontFamily: "var(--font-sans)" }}>{legende}</p>
+      <p className="mt-2 text-[11px] uppercase tracking-widest text-slate-500">{legende}</p>
     </div>
   );
 }

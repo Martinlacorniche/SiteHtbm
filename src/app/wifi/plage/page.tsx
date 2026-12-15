@@ -1,15 +1,16 @@
 "use client";
 
+// LA PLAGE, VUE DE LA CORNICHE. L'en-tête et le pied viennent de
+// `components/portail/SousPage.tsx`.
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Playfair_Display, Inter } from "next/font/google";
-import { ArrowLeft, Waves, Footprints } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Backpack, Footprints, Waves } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
-import { weatherEmoji } from "@/lib/meteo";
-
-const serif = Playfair_Display({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-serif" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+import { IconeMeteo, tempsDe } from "@/components/portail/Meteo";
+import type { Lang } from "@/components/portail/Portail";
+import { Carte, PiedSousPage, SousPage, TitreCarte, useLangPortail } from "@/components/portail/SousPage";
 
 const HOTEL_ID = "f9d59e56-9a2f-433e-bcf4-f9753f105f32";
 
@@ -17,8 +18,6 @@ const HOTEL_ID = "f9d59e56-9a2f-433e-bcf4-f9753f105f32";
 type TileConfig = Record<string, any>;
 
 type WeatherState = { air: number | null; sea: number | null; code: number | null };
-
-type Lang = "fr" | "en";
 
 const T = {
   fr: {
@@ -80,7 +79,7 @@ function cfgVal(config: TileConfig | undefined, lang: Lang, key: string): string
 }
 
 export default function PlagePage() {
-  const [lang, setLang] = useState<Lang>("fr");
+  const [lang, setLang] = useLangPortail();
   const [config, setConfig] = useState<TileConfig>({});
   const [weather, setWeather] = useState<WeatherState | null>(null);
   const [seaFailed, setSeaFailed] = useState(false);
@@ -88,10 +87,6 @@ export default function PlagePage() {
   const t = T[lang];
 
   useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("wifi-lang") : null;
-    if (saved === "en" || saved === "fr") setLang(saved);
-    else if (typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith("fr")) setLang("en");
-
     supabase
       .from("wifi_tiles")
       .select("config")
@@ -106,12 +101,6 @@ export default function PlagePage() {
       .catch(() => setSeaFailed(true));
   }, []);
 
-  const toggleLang = () => {
-    const next: Lang = lang === "fr" ? "en" : "fr";
-    setLang(next);
-    if (typeof window !== "undefined") localStorage.setItem("wifi-lang", next);
-  };
-
   const beaches = [1, 2, 3].map((n, i) => ({
     nom: cfgVal(config, lang, `plage${n}_nom`) ?? t.names[i],
     url: (config?.[`plage${n}_url`] as string | undefined) ?? FALLBACK_URLS[i],
@@ -124,166 +113,82 @@ export default function PlagePage() {
   const seaUnavailable = seaFailed || (weather !== null && sea === null);
 
   return (
-    <div className={`${serif.variable} ${sans.variable} min-h-screen bg-cream md:bg-transparent`}>
-      <div className="flex flex-col items-center px-4 pt-10 pb-12">
+    <SousPage retour="/wifi" retourTexte={t.back} hotel={t.hotel} titre={t.title} sousTitre={t.subtitle} lang={lang} onLang={setLang}>
 
-        {/* ── En-tête ── */}
-        <div className="w-full max-w-sm mb-8 text-center">
-          <Link
-            href="/wifi"
-            className="inline-flex items-center gap-1.5 text-slate-400 text-sm mb-6 hover:text-slate-700 transition"
-            style={{ fontFamily: "var(--font-sans)" }}
-          >
-            <ArrowLeft size={15} /> {t.back}
-          </Link>
-          <p className="text-[10px] uppercase tracking-[0.22em] text-slate-400 mb-2" style={{ fontFamily: "var(--font-sans)" }}>
-            {t.hotel}
-          </p>
-          <h1 className="text-[2rem] font-semibold text-slate-900 leading-tight" style={{ fontFamily: "var(--font-serif)" }}>
-            {t.title}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1 mb-4" style={{ fontFamily: "var(--font-sans)" }}>
-            {t.subtitle}
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <div className="h-px w-8 bg-gold/50" />
-            <button
-              onClick={toggleLang}
-              className="text-[10px] font-semibold tracking-widest text-gold-ink/90 hover:text-gold-ink transition px-1"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {lang === "fr" ? "EN" : "FR"}
-            </button>
-            <div className="h-px w-8 bg-gold/50" />
+      {/* ── Température de la mer ── */}
+      <motion.div
+        initial={reduced ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+        className="overflow-hidden rounded-3xl text-white shadow-[0_10px_40px_-12px_rgba(1,58,92,0.35)]"
+        style={{ background: "linear-gradient(150deg, #0077a3 0%, #009dc4 55%, #48cae4 100%)", ["--brand" as string]: "#ffffff", ["--accent" as string]: "#fbe7b5" }}
+      >
+        <div className="flex items-end justify-between gap-4 px-6 py-6">
+          <div>
+            <p className="flex items-center gap-2 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] text-white/85">
+              <Waves size={14} aria-hidden /> {t.seaTemp}
+            </p>
+            {!seaUnavailable && sea === null ? (
+              <div className="mt-3 h-14 w-28 animate-pulse rounded-xl bg-white/20" aria-label={t.seaPending} />
+            ) : sea !== null ? (
+              <p className="mt-2 font-serif text-[4rem] font-semibold leading-none tabular-nums">
+                {Math.round(sea)}
+                <span className="ml-1 align-super text-[1.6rem] font-normal text-white/80">°C</span>
+              </p>
+            ) : (
+              <p className="mt-3 text-[15px] text-white/90">{t.seaOff}</p>
+            )}
           </div>
+          {air !== null && (
+            <p className="flex shrink-0 items-center gap-1.5 pb-1 text-[14px] text-white/90">
+              <IconeMeteo temps={tempsDe(weather?.code ?? null)} taille={18} /> {Math.round(air)} °C {t.airLabel}
+            </p>
+          )}
         </div>
+        {sea !== null && (
+          <p className="border-t border-white/20 px-6 py-3 text-[12.5px] leading-snug text-white/85">{t.seaNote}</p>
+        )}
+      </motion.div>
 
-        <div className="w-full max-w-sm space-y-4">
-
-          {/* ── Température de la mer ── */}
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 30 }}
-            className="rounded-2xl shadow-sm overflow-hidden text-white"
-            style={{ background: "linear-gradient(145deg, #006d8f, #48cae4)" }}
-          >
-            <div className="px-5 py-7 text-center">
-              <div className="flex items-center justify-center gap-2">
-                <Waves size={14} className="text-white/70" />
-                <span className="text-[10px] uppercase tracking-[0.2em] text-white/70" style={{ fontFamily: "var(--font-sans)" }}>
-                  {t.seaTemp}
+      {/* ── Accès, et les trois plages ── */}
+      <Carte>
+        <p className="px-5 pb-4 pt-5 text-[15px] leading-relaxed text-slate-600">
+          {cfgVal(config, lang, "description") ?? t.description}
+        </p>
+        <div className="border-t border-slate-100 px-5 pb-1 pt-4"><TitreCarte>{t.beaches}</TitreCarte></div>
+        <ul>
+          {beaches.map((b, i) => (
+            <li key={b.nom} className={i > 0 ? "border-t border-slate-100" : ""}>
+              <a href={b.url} target="_blank" rel="noopener noreferrer"
+                className="group flex min-h-[56px] items-center justify-between gap-3 px-5 py-2.5 transition-colors hover:bg-slate-50 active:bg-slate-100">
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-medium text-slate-900">{b.nom}</span>
+                  {b.marche && (
+                    <span className="mt-0.5 flex items-center gap-1 text-[12.5px] text-slate-500">
+                      <Footprints size={12} aria-hidden /> {b.marche}
+                    </span>
+                  )}
                 </span>
-              </div>
+                <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-navy group-hover:text-azure">
+                  {t.mapLink} <ArrowUpRight size={14} aria-hidden />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Carte>
 
-              {!seaUnavailable && sea === null ? (
-                <div className="h-11 w-28 mx-auto mt-3 rounded-xl bg-white/20 animate-pulse" aria-label={t.seaPending} />
-              ) : sea !== null ? (
-                <p className="text-[3rem] leading-none font-semibold tabular-nums mt-3" style={{ fontFamily: "var(--font-serif)" }}>
-                  {Math.round(sea)}
-                  <span className="text-[1.5rem] align-super ml-0.5 font-normal text-white/70">°C</span>
-                </p>
-              ) : (
-                <p className="text-sm text-white/80 mt-3" style={{ fontFamily: "var(--font-sans)" }}>
-                  {t.seaOff}
-                </p>
-              )}
+      {/* ── Conseil pratique ── */}
+      <Carte className="px-5 py-5">
+        <TitreCarte>{t.tip_title}</TitreCarte>
+        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{t.tip_desc}</p>
+        <Link href="/wifi/curiosites"
+          className="mt-3 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-navy transition hover:text-azure">
+          <Backpack size={16} aria-hidden /> {t.tip_link} <ArrowRight size={14} aria-hidden />
+        </Link>
+      </Carte>
 
-              {air !== null && (
-                <p className="text-xs text-white/70 mt-3" style={{ fontFamily: "var(--font-sans)" }}>
-                  {weatherEmoji(weather?.code ?? null)} {Math.round(air)}°C {t.airLabel}
-                </p>
-              )}
-
-              {sea !== null && (
-                <p className="text-[11px] text-white/50 mt-4 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-                  {t.seaNote}
-                </p>
-              )}
-            </div>
-          </motion.div>
-
-          {/* ── Accès ── */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
-            <p className="text-sm text-slate-600 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-              {cfgVal(config, lang, "description") ?? t.description}
-            </p>
-          </div>
-
-          {/* ── Les trois plages ── */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <p
-              className="px-5 pt-4 pb-2 text-[10px] uppercase tracking-[0.18em] text-slate-400"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {t.beaches}
-            </p>
-            <ul className="divide-y divide-slate-50">
-              {beaches.map(b => (
-                <li key={b.nom}>
-                  <a
-                    href={b.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 px-5 py-3.5 group hover:bg-slate-50/60 transition"
-                    style={{ fontFamily: "var(--font-sans)" }}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span className="h-1 w-1 rounded-full bg-gold/60 shrink-0" />
-                      <span className="min-w-0">
-                        <span className="block text-sm text-slate-700 truncate">{b.nom}</span>
-                        {b.marche && (
-                          <span className="flex items-center gap-1 mt-0.5 text-[11px] text-slate-400">
-                            <Footprints size={11} /> {b.marche}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                    <span className="text-[10px] uppercase tracking-widest text-slate-400 group-hover:text-azure transition shrink-0">
-                      {t.mapLink} →
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* ── Conseil pratique ── */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
-            <p className="font-semibold text-slate-900 text-sm" style={{ fontFamily: "var(--font-serif)" }}>
-              {t.tip_title}
-            </p>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed" style={{ fontFamily: "var(--font-sans)" }}>
-              {t.tip_desc}
-            </p>
-            <Link
-              href="/wifi/curiosites"
-              className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-navy hover:text-azure transition"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              🎒 {t.tip_link} →
-            </Link>
-          </div>
-
-          {/* ── Retour ── */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 text-center">
-            <p className="font-semibold text-slate-900 text-sm" style={{ fontFamily: "var(--font-serif)" }}>
-              {t.cta_title}
-            </p>
-            <p className="text-xs text-slate-400 mt-1 mb-4" style={{ fontFamily: "var(--font-sans)" }}>
-              {t.cta_desc}
-            </p>
-            <Link
-              href="/wifi"
-              className="btn btn-or px-5 py-2.5 text-xs"
-              style={{ fontFamily: "var(--font-sans)" }}
-            >
-              {t.cta_home}
-            </Link>
-          </div>
-
-        </div>
-      </div>
-    </div>
+      <PiedSousPage titre={t.cta_title} texte={t.cta_desc} lien={t.cta_home} retour="/wifi" />
+    </SousPage>
   );
 }

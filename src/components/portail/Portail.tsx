@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowRight, ChevronRight, Coffee, ConciergeBell, DoorOpen, Info, KeyRound, Luggage, Phone, Play, Star, X,
+  ArrowRight, ChevronRight, Coffee, ConciergeBell, DoorOpen, Info, KeyRound, Luggage, Phone, Star, X,
   type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
@@ -292,19 +292,15 @@ export function Portail({
             {t.book} <ArrowRight size={15} aria-hidden />
           </a>
 
-          {/* 🔑 LE JEU A UNE PORTE SUR TOUS LES ÉCRANS. Il n'existait que par la
-              valise d'une marge de bureau : sur téléphone, là où presque tous
-              les clients lisent cette page, personne ne pouvait le trouver. */}
-          <button type="button" onClick={() => setJeu(true)}
-            className="group flex min-h-[52px] items-center gap-3 rounded-2xl bg-white px-4 text-left ring-1 ring-slate-900/[0.06] transition hover:ring-gold/60 active:scale-[0.98]">
-            <span className="flex size-9 items-center justify-center rounded-full bg-gold/15 text-gold-ink">
-              <Luggage size={17} strokeWidth={1.75} aria-hidden />
-            </span>
-            <span className="flex-1 text-[14.5px] font-semibold text-slate-900">{c.jeu}</span>
-            <Play size={14} className="fill-gold-ink text-gold-ink transition-transform group-hover:translate-x-0.5" aria-hidden />
-          </button>
-
           {pied}
+
+          {/* 🔑 LE JEU RESTE CACHÉ (Martin, 15/12/2026 : « le jeu doit rester caché »).
+              Une petite valise sans texte, à peine visible : qui la trouve joue,
+              au doigt comme à la souris. */}
+          <button type="button" onClick={() => setJeu(true)} aria-label={c.jeu}
+            className="mx-auto -mt-1 flex size-9 items-center justify-center rounded-full text-slate-400/40 transition hover:text-gold-ink active:scale-90">
+            <Luggage size={15} strokeWidth={1.5} aria-hidden />
+          </button>
         </section>
       </main>
 
@@ -361,7 +357,7 @@ function useFenetre(onFermer: () => void) {
 /** Le détail d'une tuile : une feuille qui monte du bas sur téléphone, une
  *  fenêtre centrée au-delà. On la ferme par la croix, le voile, Échap, ou en
  *  tirant la poignée vers le bas. */
-function Feuille({ titre, accroche, image, cadrage, fermer, onFermer, children }: {
+export function Feuille({ titre, accroche, image, cadrage, fermer, onFermer, children }: {
   titre: string; accroche: string; image: string | null; cadrage: React.CSSProperties;
   fermer: string; onFermer: () => void; children: React.ReactNode;
 }) {
