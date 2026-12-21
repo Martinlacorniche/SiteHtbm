@@ -66,12 +66,12 @@ export type Dict = {
   // — mode 'plan' : l'hôtel en coupe, l'organisatrice remplit chambre par chambre
   planWho: string; planPeople: string; planToFill: string; planFilled: string; planClear: string; errDates: string;
   // — les nuits à cliquer (remplacent les champs de date, illisibles en format américain)
-  yourNights: string; pickLastNight: string; nightFree: string; nightsFree: string;
+  yourNights: string; pickLastNight: string; nightFree: string; nightsFree: string; freeOn: string;
 };
 
 export const T: Record<Lang, Dict> = {
   fr: {
-    yourNights: "Vos nuits", pickLastNight: "Touchez maintenant votre dernière nuit", nightFree: "nuit libre", nightsFree: "nuits libres",
+    yourNights: "Vos nuits", pickLastNight: "Touchez maintenant votre dernière nuit", nightFree: "nuit libre", nightsFree: "nuits libres", freeOn: "Libre",
     oups: "Oups", closed: "Les inscriptions sont closes pour ce groupe.",
     noGroup: "Ce lien ne correspond à aucun groupe.", noResa: "Cette réservation n'existe pas.",
     linkInvalid: "Lien invalide",
@@ -131,7 +131,7 @@ export const T: Record<Lang, Dict> = {
     clickIfYours: "cliquez si c’est votre réservation",
   },
   en: {
-    yourNights: "Your nights", pickLastNight: "Now tap your last night", nightFree: "night free", nightsFree: "nights free",
+    yourNights: "Your nights", pickLastNight: "Now tap your last night", nightFree: "night free", nightsFree: "nights free", freeOn: "Free",
     oups: "Oops", closed: "Bookings are closed for this group.",
     noGroup: "This link doesn't match any group.", noResa: "This booking doesn't exist.",
     linkInvalid: "Invalid link",
@@ -191,7 +191,7 @@ export const T: Record<Lang, Dict> = {
     clickIfYours: "click if this is your booking",
   },
   es: {
-    yourNights: "Sus noches", pickLastNight: "Toque ahora su última noche", nightFree: "noche libre", nightsFree: "noches libres",
+    yourNights: "Sus noches", pickLastNight: "Toque ahora su última noche", nightFree: "noche libre", nightsFree: "noches libres", freeOn: "Libre",
     oups: "Vaya", closed: "Las inscripciones están cerradas para este grupo.",
     noGroup: "Este enlace no corresponde a ningún grupo.", noResa: "Esta reserva no existe.",
     linkInvalid: "Enlace no válido",

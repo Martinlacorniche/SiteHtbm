@@ -517,7 +517,7 @@ function BookingView({ code }: { code: string }) {
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {cat.rooms.map((r, i) => (
                     <RoomBubble key={r.id} room={r} index={i} selected={selected.has(r.id)} free={isFree(r)}
-                      libres={r.taken && isFree(r) ? nuitsLibres(r, groupe.date_arrivee, groupe.date_depart).length : undefined}
+                      libres={r.taken && isFree(r) ? nuitsLibres(r, groupe.date_arrivee, groupe.date_depart) : undefined}
                       planVisible={groupe.plan_visible} disabled={groupe.closed && !r.taken} onClick={() => toggle(r)} />
                   ))}
                 </div>
@@ -924,9 +924,16 @@ function Hero({ groupe }: { groupe: GroupeMeta }) {
 function RoomBubble({ room, index, selected, planVisible, disabled, free, libres, onClick }: {
   room: Room; index: number; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean;
   // Chambre déjà prise certaines nuits seulement : combien il en reste.
-  libres?: number; onClick: () => void;
+  libres?: string[]; onClick: () => void;
 }) {
   const t = useT();
+  const lang = useLang();
+  // « sam. 3 » : un nom sans sa nuit se lisait comme une chambre réservée par
+  // erreur (mariage Cécile & Bastien, 21/12/2026 : « des noms sur des chambres
+  // non réservées »). On dit donc qui dort QUAND, et quelle nuit reste.
+  const jourCourt = (n: string) => new Date(n + "T00:00:00").toLocaleDateString(LOCALE[lang], { weekday: "short", day: "numeric" });
+  const nuitsDe = (from: string, to: string) => nightsBetween(from, to).map(jourCourt).join(", ");
+  const partielle = room.taken && free && !!libres?.length;
   // « Réservée » = plus AUCUNE nuit libre. Une chambre prise en partie reste une
   // chambre libre, avec ses nuits restantes dites sous la carte.
   const complet = room.taken && !free;
@@ -975,11 +982,17 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, libres
           : !free
           // Ni réservée ni libre : le staff a retiré des nuits du bloc sur cette chambre.
           ? <span className="text-[11px] text-slate-400">{t.notOffered}</span>
-          : <span className="text-[11px] font-medium" style={{ color: NAVY }}>{selected ? t.selected : libres ? `${libres} ${libres > 1 ? t.nightsFree : t.nightFree}` : t.available}</span>}
-        {/* Prise en partie : on dit aussi QUI y dort déjà, comme sur une chambre réservée. */}
-        {!complet && libres && planVisible && room.occupant && (
-          <span className="block text-[10px] text-slate-400 truncate mt-0.5">{room.occupant}</span>
-        )}
+          : partielle && !selected
+          // Prise en partie : d'abord qui y dort et quelle nuit, puis la nuit qui reste.
+          ? <>
+              {(room.periodes || []).map((p, i) => (
+                <span key={i} className="block text-[11px] text-slate-500 truncate">
+                  {planVisible && p.occupant ? p.occupant : t.booked} · {nuitsDe(p.from, p.to)}
+                </span>
+              ))}
+              <span className="block text-[11px] font-medium mt-0.5" style={{ color: NAVY }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
+            </>
+          : <span className="text-[11px] font-medium" style={{ color: NAVY }}>{selected ? t.selected : t.available}</span>}
       </div>
     </motion.button>
   );
