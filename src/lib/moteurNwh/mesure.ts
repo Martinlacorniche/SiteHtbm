@@ -38,6 +38,8 @@ export type Etape =
   | "offres"      // au moins une chambre est proposée
   | "choix"       // une chambre est sélectionnée
   | "paiement"    // le PANNEAU de paiement s'ouvre — pas la carte
+  | "reserver"    // il a cliqué pour réserver, coordonnées bonnes : l'écart avec la suite dit combien il a attendu
+  | "vente_echec" // SORTIE : la réservation n'a pas été faite, `raison` dit pourquoi (migration 530)
   | "carte"       // coordonnées validées, chambre tenue, carte donnée (ou départ vers la page Stripe)
   | "3ds"         // la banque réclame le client : on l'envoie s'authentifier
   | "3ds_echec"   // il revient SANS authentification (ou la banque a refusé)
@@ -51,7 +53,7 @@ export type Contexte = {
   montant?: number;
   arrivee?: string;
   personnes?: number;
-  raison?: "complet" | "trop_long";
+  raison?: "complet" | "trop_long" | "pris" | "prix_change" | "refus" | "panne";
 };
 
 const CLE = "waveos_mesure_session";

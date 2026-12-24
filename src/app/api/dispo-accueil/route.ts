@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { jourParis } from "@/lib/jourParis";
 /* À la bonne source : Mews, ou NWH → lessclic après la bascule des Voiles (`moteurVoilesServeur`). */
 import { disponibiliteVoiles } from "@/lib/moteurVoilesServeur";
 import { prixAPartirDe } from "@/lib/balisageReserver";
@@ -87,7 +88,8 @@ const CACHE_RECHERCHE = {
   "netlify-vary": "query",
 };
 
-const aujourdhui = () => new Date().toISOString().slice(0, 10);
+/** À l'heure de Paris : en UTC, « ce soir » restait à la veille jusqu'à une ou deux heures du matin. */
+const aujourdhui = () => jourParis();
 
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;

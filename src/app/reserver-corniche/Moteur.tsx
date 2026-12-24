@@ -7,7 +7,9 @@ import { telInternational, telCompose } from "./telephone";
 import Link from "next/link";
 import CalendrierSejour from "./CalendrierSejour";
 import Image from "next/image";
-import Paiement, { type SejourAPayer } from "./Paiement";
+import Paiement, { type Saisie, type SejourAPayer } from "./Paiement";
+import { jourApres, jourParis, sejourAVenir } from "@/lib/jourParis";
+import { totalSejour } from "@/lib/totalSejour";
 import { VoirPetitDej } from "./VideoPetitDej";
 import { jalon } from "@/lib/moteurNwh/mesure";
 import { reprendreVente } from "@/lib/moteurNwh/reprise3ds";
@@ -144,6 +146,7 @@ const TEXTES = (tel: string, telEn: string) => ({
      * en envoie un — une promesse d'email qui n'arrive jamais coute plus cher
      * qu'un silence. */
     confirmeTitre: "C'est réservé.",
+    pdjCompris: "petit-déjeuner compris",
     confirmeSous: "Votre séjour est enregistré à l'hôtel.",
     confirmeNumero: "Votre numéro de confirmation",
     confirmeNumeroAide: "À citer si vous nous appelez. Notez-le quelque part.",
@@ -246,13 +249,13 @@ const TEXTES = (tel: string, telEn: string) => ({
     aucune: "No rooms available on these dates.",
     tropLong: "Stay too long to book online.",
     tropLongAide: (n: number) =>
-      `We still have rooms on those dates, but not for ${n} nights in a row. Shorten your stay, or call us on +33 4 94 41 36 23 — we handle longer stays by hand.`,
-    aucuneAide: "Try nearby dates, or call us on +33 4 94 41 36 23 — we sometimes have space left.",
+      `We still have rooms on those dates, but not for ${n} nights in a row. Shorten your stay, or call us on ${telEn} — we handle longer stays by hand.`,
+    aucuneAide: `Try nearby dates, or call us on ${telEn} — we sometimes have space left.`,
     parNuit: "per night",
     seulAussi: "Travelling alone?",
     seulAussiAction: "See the price for one person",
     erreur: "The search did not go through.",
-    erreurAide: "Try again in a moment, or call us on +33 4 94 41 36 23.",
+    erreurAide: `Try again in a moment, or call us on ${telEn}.`,
     checkin: "Self check-in from 3 pm · check-out until noon when booking direct",
     colDates: "Your dates", colOffres: "Our rooms", colRecap: "Your stay",
     attenteOffres: "Choose your dates and tell us who is travelling: available rooms will appear here.",
@@ -262,6 +265,7 @@ const TEXTES = (tel: string, telEn: string) => ({
     payer: "Book and pay",
     reserverSansDebit: "Book",
     confirmeTitre: "You're booked.",
+    pdjCompris: "breakfast included",
     confirmeSous: "Your stay is registered with the hotel.",
     confirmeNumero: "Your confirmation number",
     confirmeNumeroAide: "Quote it if you call us. Write it down somewhere.",
@@ -442,15 +446,8 @@ function TotalRoulant({ valeur, langue, court = false }: { valeur: number; langu
   );
 }
 
-/** 'YYYY-MM-DD' local. Passer par toISOString décalerait d'un jour le soir venu. */
-const isoLocal = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-const dansNJours = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return isoLocal(d);
-};
+/** Le jour de l'hôtel, à l'heure de Paris : celui du téléphone peut être encore la veille (voir `jourParis.ts`). */
+const dansNJours = (n: number) => jourApres(jourParis(), n);
 
 /* Un lien « ajouter à mon agenda », sans dépendance ni service tiers.
  *
@@ -1390,6 +1387,8 @@ export default function ReserverClient(
   const [reprise, setReprise] = useState<"en-cours" | "echec" | null>(null);
   /* HotSoft : ce que dit le retour de Stripe quand la réservation n'est pas faite (abandon, refus 3-D
      Secure, confirmation qui tarde). Sans lui, l'écran d'échec parlerait d'une banque qui a confirmé. */
+  /* Le séjour redit par la confirmation au retour de la page Stripe, quand l'état de l'écran est reparti à zéro. */
+  const [recapRetour, setRecapRetour] = useState<{ arrivee: string; depart: string; resume: string; totalFormate: string } | null>(null);
   const [motVente, setMotVente] = useState<{ titre: string; texte: string } | null>(null);
   /* LA VENTE EN ATTENTE DE CE NAVIGATEUR (incident du 08/12/2026) : le client a perdu la page Stripe, son option
      tient la chambre. Le bandeau lui propose de reprendre ou d'annuler ; une nouvelle recherche l'annule d'abord. */
@@ -1411,8 +1410,11 @@ export default function ReserverClient(
   // Le cœur de la recherche prend ses dates en argument : au montage, l'état
   // React n'est pas encore à jour quand on relit l'URL.
   const lancer = useCallback(async (
-    { arrivee: a, depart: d, adultes: pax }: { arrivee: string; depart: string; adultes: number },
+    { adultes: pax, ...dates }: { arrivee: string; depart: string; adultes: number },
   ) => {
+    /* Un onglet rouvert après minuit cherchait la veille : on repart de ce soir, et l'écran le montre. */
+    const { arrivee: a, depart: d } = sejourAVenir(dates.arrivee, dates.depart);
+    if (a !== dates.arrivee) { setArrivee(a); setDepart(d); }
     setChargement(true);
     setErreur(false);
     // Jalon 2 : le visiteur a validé des dates. Voir `src/lib/mesure.ts`.
@@ -1503,7 +1505,13 @@ export default function ReserverClient(
     return lancer(q);
   }, [hotel, lancer, libererEnAttente]);
 
+  /* La chambre partie, ou son prix changé, au moment de réserver : on le dit au-dessus des chambres, à jour. Ce que le
+     client a tapé l'attend dans l'écran de paiement. */
+  const [motPerdue, setMotPerdue] = useState<string | null>(null);
+  const saisie = useRef<Saisie | null>(null);
+
   const chercher = useCallback((pax: number) => {
+    setMotPerdue(null);
     defilerApres.current = true;
     setCalendrierOuvert(false);
     return relancer({ arrivee, depart, adultes: pax });
@@ -1591,7 +1599,21 @@ export default function ReserverClient(
     }
     if (venteId && /^[0-9a-f-]{36}$/i.test(venteId)) {
       const abandon = p.get("abandon") === "1";
-      window.history.replaceState({}, "", window.location.pathname);
+      /* 🔑 `?vente=` RESTE DANS L'ADRESSE tant que la vente est faite ou attendue : recharger la page redonne la
+         confirmation. Il ne s'efface que d'une vente qui n'a pas eu lieu. */
+      const oublierRetour = () => {
+        const u = new URL(window.location.href);
+        for (const k of ["vente", "retour", "abandon"]) u.searchParams.delete(k);
+        window.history.replaceState({}, "", u);
+      };
+      /* « retour » n'est vrai qu'une fois : relire la confirmation plus tard ne compte pas une seconde réservation. */
+      const compter = () => {
+        if (!p.has("retour")) return;
+        jalon(maison, "confirmee");
+        const u = new URL(window.location.href);
+        u.searchParams.delete("retour");
+        window.history.replaceState({}, "", u);
+      };
       const fr = langue === "fr";
       const dire = (titre: string, texte: string) => { setMotVente({ titre, texte }); setReprise("echec"); };
       setReprise("en-cours");
@@ -1601,10 +1623,24 @@ export default function ReserverClient(
           const r = await fetch(`/api/corniche/vente?vente=${venteId}&h=${encodeURIComponent(hotel)}`).then((x) => x.json()).catch(() => null);
           if (r?.statut === "confirmee") {
             setReprise(null);
+            /* Ce qui est réservé, tel que NWH l'a vendu. Les noms sont ceux de la page ; un NWH qui ne rend pas encore
+               les chambres laisse parler ce que ce navigateur a gardé. */
+            const noms = ((r.chambres ?? []) as { id: string; nom: string }[])
+              .map((c) => (fr ? contenu[c.id]?.nomFr : contenu[c.id]?.nomEn) ?? c.nom);
+            const chambresVendues = [...new Set(noms)]
+              .map((n) => { const x = noms.filter((y) => y === n).length; return x > 1 ? `${n} ${T.xFois(x)}` : n; })
+              .join(" + ") || gardee?.chambres || "";
+            if (typeof r.arrivee === "string" && typeof r.depart === "string" && Number(r.total) > 0) {
+              setRecapRetour({
+                arrivee: r.arrivee, depart: r.depart, totalFormate: montant(Number(r.total), langue),
+                resume: [chambresVendues, T.nuits(nuitsEntre(r.arrivee, r.depart)), r.petitDejeuner ? T.pdjCompris : ""].filter(Boolean).join(" · "),
+              });
+            }
             setReserve({ groupeId: venteId, numeros: r.numeros ?? [], client: { prenom: r.prenom ?? "", nom: "", email: "", telephone: "" } });
-            jalon(maison, "confirmee");
+            compter();
             return;
           }
+          if (r?.statut === "refusee" || r?.statut === "annulee" || abandon) oublierRetour();
           /* La banque a refusé au 3-D Secure, chez Stripe : la sortie `3ds_echec`, comme aux Voiles. */
           if (r?.statut === "refusee") { jalon(maison, "3ds_echec"); return dire(fr ? "Réservation non faite" : "Booking not made", fr
             ? "Votre banque n’a pas confirmé la carte (3-D Secure) : la réservation n’est pas faite et rien n’a été débité. Vous pouvez réessayer avec une autre carte."
@@ -1616,7 +1652,7 @@ export default function ReserverClient(
         }
         dire(fr ? "Confirmation en attente" : "Confirmation pending", fr
           ? `Votre banque a répondu, mais la confirmation n’est pas encore arrivée chez nous. Vous recevrez un e-mail dans quelques minutes ; sinon, appelez-nous au ${telephone}.`
-          : `Your bank answered, but the confirmation has not reached us yet. You will receive an e-mail within minutes; otherwise call us on ${telephone}.`);
+          : `Your bank answered, but the confirmation has not reached us yet. You will receive an e-mail within minutes; otherwise call us on ${telInternational(telephone)}.`);
       })();
     }
 
@@ -1887,7 +1923,8 @@ export default function ReserverClient(
   const sejourAPayer: SejourAPayer | null = useMemo(() => {
     if (!chambres.length) return null;
     const taxe = taxeSejour * personnesRetenues * nuits;
-    const total = totalChambres + taxe;
+    const compte = { chambres: chambres.map((c) => c.total), personnes: personnesRetenues, nuits, taxe: taxeSejour };
+    const total = totalSejour(compte);
     // Toutes les chambres partagent le meme groupe tarifaire — c'est la
     // contrainte — donc un seul tarif suffit a decrire le reglement.
     const tarif = tarifs.find((r) => r.Id === chambres[0].tarifId);
@@ -1916,6 +1953,7 @@ export default function ReserverClient(
         taxe > 0 ? T.dontTaxe(montantCourt(taxe, langue)) : null,
       ].filter(Boolean).join(" · "),
       totalFormate: montant(total, langue),
+      compte,
       /* ⚠️ C'EST CE BOOLEEN QUI CHOISIT LE MOTEUR DE PAIEMENT dans `Paiement`.
          Il vient de `SettlementAction` sur le groupe tarifaire Mews, jamais
          d'un identifiant de tarif ecrit en dur : le jour ou l'hotel ajoute un
@@ -1939,8 +1977,10 @@ export default function ReserverClient(
           : T.debitLong(m);
       })(),
     };
-  }, [chambres, lignesPanier, totalChambres, personnesRetenues,
+  }, [chambres, lignesPanier, personnesRetenues,
       categories, tarifs, groupes, arrivee, depart, nuits, langue, T]);
+  /* Ce que la confirmation redit : le séjour rapporté de la page Stripe, ou celui à l'écran. */
+  const recapConfirme = recapRetour ?? sejourAPayer;
 
   return (
     /* Sur PC, l'écran EST la page : hauteur fixe, aucune barre de défilement
@@ -2289,6 +2329,10 @@ export default function ReserverClient(
           </h2>
 
           <div className="mt-3 min-h-0 flex-1 lg:overflow-y-auto">
+            {motPerdue && (
+              <p role="alert" className="mb-3 rounded-xl bg-[#fdf6f1] px-4 py-3 text-[14.5px] font-semibold leading-snug text-[#a8571f]">{motPerdue}</p>
+            )}
+
             {erreur && (
               <div className="rounded-xl border border-[#e0cfc0] bg-[#fdfaf7] p-5">
                 <p className="font-semibold text-[#8a4b2a]">{T.erreur}</p>
@@ -3129,6 +3173,14 @@ export default function ReserverClient(
           maison={maison}
           telHotel={telephone}
           onFermer={() => setPaiementOuvert(false)}
+          saisie={saisie.current}
+          onPerdue={(mot, s) => {
+            saisie.current = s;
+            setPaiementOuvert(false);
+            defilerApres.current = true;
+            setMotPerdue(mot);
+            void lancer({ arrivee, depart, adultes });
+          }}
           onReserve={(r) => {
             setPaiementOuvert(false);
             setReserve(r);
@@ -3193,25 +3245,25 @@ export default function ReserverClient(
               </div>
             )}
 
-            {sejourAPayer && (
+            {recapConfirme && (
               <dl className="mt-5 grid gap-2 border-t border-[#f0ece4] pt-4 text-left text-[14px]">
                 <div className="flex justify-between gap-3">
                   <dt className="text-[#8a9299]">{T.arrivee}</dt>
-                  <dd className="font-semibold text-[#3c4a52]">{joli(arrivee, langue)}</dd>
+                  <dd className="font-semibold text-[#3c4a52]">{joli(recapConfirme.arrivee, langue)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-[#8a9299]">{T.depart}</dt>
-                  <dd className="font-semibold text-[#3c4a52]">{joli(depart, langue)}</dd>
+                  <dd className="font-semibold text-[#3c4a52]">{joli(recapConfirme.depart, langue)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   {/* `colOffres` titrait la COLONNE des chambres — repris ici,
                       il donnait « Nos chambres » en face de la chambre retenue. */}
                   <dt className="text-[#8a9299]">{T.confirmeChambre}</dt>
-                  <dd className="text-right font-semibold text-[#3c4a52]">{sejourAPayer.resume}</dd>
+                  <dd className="text-right font-semibold text-[#3c4a52]">{recapConfirme.resume}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 border-t border-[#f0ece4] pt-2">
                   <dt className="font-semibold text-[#3c4a52]">{T.totalSejour}</dt>
-                  <dd className="text-[22px] font-bold tabular-nums text-navy">{sejourAPayer.totalFormate}</dd>
+                  <dd className="text-[22px] font-bold tabular-nums text-navy">{recapConfirme.totalFormate}</dd>
                 </div>
               </dl>
             )}
@@ -3226,16 +3278,16 @@ export default function ReserverClient(
                 — un second événement pour un apéro encombrerait l'agenda plus
                 qu'il ne servirait. Nouvel onglet : on ne quitte pas la page qui
                 porte le numéro de confirmation. */}
-            {sejourAPayer && (
+            {recapConfirme && (
               <a
                 href={lienAgenda({
-                  titre: `${nom} — ${sejourAPayer.resume.split(" · ")[0]}`,
+                  titre: `${nom} — ${recapConfirme.resume.split(" · ")[0]}`,
                   lieu: adresse ? `${nom}, ${adresse}` : nom,
-                  arrivee, depart,
+                  arrivee: recapConfirme.arrivee, depart: recapConfirme.depart,
                   details: [
                     `${T.confirmeNumero} : ${reserve.numeros.join(", ")}`,
-                    sejourAPayer.resume,
-                    `${T.totalSejour} : ${sejourAPayer.totalFormate}`,
+                    recapConfirme.resume,
+                    `${T.totalSejour} : ${recapConfirme.totalFormate}`,
                     tablePrise ? `🍸 ${heureLisible(tablePrise.heure, langue)}` : null,
                   ].filter(Boolean).join("\n"),
                 })}

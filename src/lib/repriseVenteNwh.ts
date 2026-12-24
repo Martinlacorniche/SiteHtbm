@@ -11,7 +11,7 @@
  * ⚠️ RIEN ICI NE PROUVE UNE VENTE. C'est NWH (lessclic, qui relit Stripe) qui dit si la vente est confirmée ; ce
  * relais ne sert qu'à redire ce que le client a choisi. Aucune donnée bancaire : la carte n'a jamais approché ce site.
  */
-import type { ChoixTable } from "@/app/reserver/TableRooftop";
+import type { ChoixTable, TablePrise } from "@/app/reserver/TableRooftop";
 
 const CLE = "voiles.venteEnLigne";
 /* La page Stripe vit trente minutes ; au-delà, l'option est levée et ce relais ne redirait qu'un séjour perdu. */
@@ -27,22 +27,34 @@ export type VenteNwhEnAttente = {
   table: ChoixTable | null;
   pax: number;
   langue: "fr" | "en";
+  /** La vente est faite : ce que la confirmation a dit, gardé pour un rechargement de la page. */
+  conclue?: { venteId: string; prise: TablePrise };
 };
 
 export function poserVenteNwh(v: VenteNwhEnAttente): void {
   try { sessionStorage.setItem(CLE, JSON.stringify({ ...v, poseeA: Date.now() })); } catch { /* navigation privée : la confirmation sera plus courte, la vente n'en dépend pas */ }
 }
 
-/** Relit ET efface : un rechargement ne rejoue pas la table du rooftop. */
-export function reprendreVenteNwh(): VenteNwhEnAttente | null {
-  let brut: string | null = null;
-  try { brut = sessionStorage.getItem(CLE); sessionStorage.removeItem(CLE); } catch { return null; }
-  if (!brut) return null;
+/** Relit le séjour de la vente `venteId`. Il reste gardé : recharger la page redonne la même confirmation. Celui d'une
+ *  autre vente, déjà conclue, ne répond pas. */
+export function reprendreVenteNwh(venteId: string): VenteNwhEnAttente | null {
   try {
-    const v = JSON.parse(brut) as VenteNwhEnAttente & { poseeA?: number };
-    if (!v?.arrivee || !v?.depart || !Number.isFinite(v.poseeA) || Date.now() - (v.poseeA ?? 0) > PEREMPTION) return null;
+    const v = JSON.parse(sessionStorage.getItem(CLE) ?? "null") as (VenteNwhEnAttente & { poseeA?: number }) | null;
+    if (!v?.arrivee || !v?.depart) return null;
+    if (v.conclue) return v.conclue.venteId === venteId ? v : null;
+    if (!Number.isFinite(v.poseeA) || Date.now() - (v.poseeA ?? 0) > PEREMPTION) return null;
     return v;
   } catch {
     return null;
   }
+}
+
+/** La vente est faite. La table du rooftop ne se posera plus : on garde ce que le rooftop a répondu. */
+export function conclureVenteNwh(venteId: string, v: VenteNwhEnAttente, prise: TablePrise): void {
+  try { sessionStorage.setItem(CLE, JSON.stringify({ ...v, conclue: { venteId, prise } })); } catch { /* idem */ }
+}
+
+/** La vente n'a pas eu lieu. */
+export function oublierVenteNwh(): void {
+  try { sessionStorage.removeItem(CLE); } catch { /* rien */ }
 }

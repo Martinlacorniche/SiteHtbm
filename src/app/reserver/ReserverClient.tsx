@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CalendrierSejour from "./CalendrierSejour";
 import Image from "next/image";
-import Paiement, { type SejourAPayer } from "./Paiement";
+import Paiement, { type Saisie, type SejourAPayer } from "./Paiement";
+import { jourApres, jourParis, sejourAVenir } from "@/lib/jourParis";
+import { totalSejour } from "@/lib/totalSejour";
+import { REOUVERTURE_VOILES } from "@/lib/site";
 import { jalon } from "@/lib/mesure";
 import { reprendreVente } from "@/lib/reprise3ds";
 import { lireRecherche } from "@/lib/lienReserver";
@@ -19,7 +22,7 @@ import {
 } from "@/lib/mewsBooking";
 import { PRIVILEGES, RECIT, type Recit } from "@/lib/site";
 import { categoriesNwh, disponibiliteNwh, type MoteurVoiles } from "@/lib/moteurVoiles";
-import { poserVenteNwh, reprendreVenteNwh } from "@/lib/repriseVenteNwh";
+import { conclureVenteNwh, oublierVenteNwh, poserVenteNwh, reprendreVenteNwh } from "@/lib/repriseVenteNwh";
 import { demanderEnCours, oublierVenteGardee, venteGardee } from "@/lib/moteurNwh/venteEnCours";
 
 /* 🔑 QUI VEND LES NUITS : MEWS, OU NWH → LESSCLIC (10/11/2026). La page est en cache une heure ; la question, elle,
@@ -435,15 +438,10 @@ function TotalRoulant({ valeur, langue, court = false }: { valeur: number; langu
   );
 }
 
-/** 'YYYY-MM-DD' local. Passer par toISOString décalerait d'un jour le soir venu. */
-const isoLocal = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-const dansNJours = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return isoLocal(d);
-};
+/** Le jour de l'hôtel, à l'heure de Paris : celui du téléphone peut être encore la veille (voir `jourParis.ts`). */
+const dansNJours = (n: number) => jourApres(jourParis(), n);
+/** La première nuit à vendre : ce soir, ou la réouverture tant que l'hôtel est fermé pour l'hiver. */
+const premiereNuit = () => (jourParis() < REOUVERTURE_VOILES ? REOUVERTURE_VOILES : jourParis());
 
 /* Un lien « ajouter à mon agenda », sans dépendance ni service tiers.
  *
@@ -1219,11 +1217,11 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
   const T = TEXTES[langue];
   const recit = RECIT.voiles[langue];
 
-  // La nuit du jour, proposée d'emblée : c'est la demande la plus fréquente en
+  // La première nuit à vendre, proposée d'emblée (l'hiver, celle de la réouverture) : c'est la demande la plus fréquente en
   // direct, et le calendrier étant posé dans la page, la changer coûte une tape
   // — pas besoin d'effacer quoi que ce soit d'abord.
-  const [arrivee, setArrivee] = useState(() => dansNJours(0));
-  const [depart, setDepart] = useState(() => dansNJours(1));
+  const [arrivee, setArrivee] = useState(premiereNuit);
+  const [depart, setDepart] = useState(() => jourApres(premiereNuit(), 1));
   const [voyage, setVoyage] = useState<Voyage | null>(null);
   const [dispo, setDispo] = useState<Disponibilite | null>(null);
   const [categories, setCategories] = useState<Map<string, CategorieChambre>>(new Map());
@@ -1347,8 +1345,11 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
   // Le cœur de la recherche prend ses dates en argument : au montage, l'état
   // React n'est pas encore à jour quand on relit l'URL.
   const lancer = useCallback(async (
-    { arrivee: a, depart: d, adultes: pax }: { arrivee: string; depart: string; adultes: number },
+    { adultes: pax, ...dates }: { arrivee: string; depart: string; adultes: number },
   ) => {
+    /* Un onglet rouvert après minuit cherchait la veille : on repart de ce soir, et l'écran le montre. */
+    const { arrivee: a, depart: d } = sejourAVenir(dates.arrivee, dates.depart);
+    if (a !== dates.arrivee) { setArrivee(a); setDepart(d); }
     setChargement(true);
     setErreur(false);
     // Jalon 2 : le visiteur a validé des dates. Voir `src/lib/mesure.ts`.
@@ -1404,7 +1405,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
          c'est la déduction juste au-dessus. */
       if (!dispos.offres.length) {
         jalon("aucune_offre", {
-          arrivee: a, nuits: nuitsEntre(a, d), personnes: pax, raison: trop ? "trop_long" : "complet",
+          arrivee: a, nuits: nuitsEntre(a, d), personnes: pax, raison: trop ? "trop_long" : a < REOUVERTURE_VOILES ? "ferme" : "complet",
         });
       }
       setChambres([]); // les prix changent avec les dates : on ne garde pas l'ancien choix
@@ -1440,7 +1441,13 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
     return lancer(q);
   }, [lancer, libererEnAttente]);
 
+  /* La chambre partie, ou son prix changé, au moment de réserver : on le dit au-dessus des chambres, à jour. Ce que le
+     client a tapé l'attend dans l'écran de paiement. */
+  const [motPerdue, setMotPerdue] = useState<string | null>(null);
+  const saisie = useRef<Saisie | null>(null);
+
   const chercher = useCallback((pax: number) => {
+    setMotPerdue(null);
     defilerApres.current = true;
     setCalendrierOuvert(false);
     return relancer({ arrivee, depart, adultes: pax });
@@ -1535,8 +1542,21 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
     }
     if (venteId && /^[0-9a-f-]{36}$/i.test(venteId)) {
       const abandon = p.get("abandon") === "1";
-      window.history.replaceState({}, "", window.location.pathname);
-      const retenue = reprendreVenteNwh();
+      /* `?vente=` reste dans l'adresse tant que la vente est faite ou attendue : recharger redonne la confirmation. */
+      const oublierRetour = () => {
+        const u = new URL(window.location.href);
+        for (const k of ["vente", "retour", "abandon"]) u.searchParams.delete(k);
+        window.history.replaceState({}, "", u);
+      };
+      /* « retour » n'est vrai qu'une fois : relire la confirmation plus tard ne compte pas une seconde réservation. */
+      const compter = () => {
+        if (!p.has("retour")) return;
+        jalon("confirmee");
+        const u = new URL(window.location.href);
+        u.searchParams.delete("retour");
+        window.history.replaceState({}, "", u);
+      };
+      const retenue = reprendreVenteNwh(venteId);
       const dire = (titre: string, texte: string) => { setMotVente({ titre, texte }); setReprise("echec"); };
       setReprise("en-cours");
       void (async () => {
@@ -1552,15 +1572,25 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
               setRecapRetour({ resume: retenue.resume, totalFormate: retenue.totalFormate });
             }
             setReserve({ groupeId: venteId, numeros: r.numeros ?? [], client });
-            jalon("confirmee");
-            /* La chambre est acquise : la table du rooftop se pose maintenant, comme après une vente Mews. */
-            if (retenue?.table) {
+            compter();
+            /* La chambre est acquise : la table du rooftop se pose maintenant, comme après une vente Mews — une seule
+               fois : au rechargement, on relit ce qui a été répondu. */
+            if (retenue?.table && retenue.conclue) {
+              setTableChoix(retenue.table);
+              setTablePrise(retenue.conclue.prise);
+            } else if (retenue?.table) {
               const table = retenue.table;
               setTableChoix(table);
-              void prendreTable({ choix: table, pax: retenue.pax, client, langue }).then(setTablePrise);
+              void prendreTable({ choix: table, pax: retenue.pax, client, langue }).then((prise) => {
+                setTablePrise(prise);
+                conclureVenteNwh(venteId, retenue, prise);
+              });
             }
+            /* Marquée AVANT la réponse du rooftop : un rechargement entre les deux ne pose pas une seconde table. */
+            if (retenue && !retenue.conclue) conclureVenteNwh(venteId, retenue, null);
             return;
           }
+          if (r?.statut === "refusee" || r?.statut === "annulee" || abandon) { oublierRetour(); oublierVenteNwh(); }
           /* La banque a refusé chez Stripe : la sortie `3ds_echec` (elle manquait sur ce chemin). */
           if (r?.statut === "refusee") { jalon("3ds_echec"); return dire(T.venteNonFaite, T.venteRefusee); }
           if (r?.statut === "annulee" || abandon) return dire(T.venteNonFaite, T.venteAbandon);
@@ -1855,7 +1885,8 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
   const sejourAPayer: SejourAPayer | null = useMemo(() => {
     if (!chambres.length) return null;
     const taxe = TAXE_PAR_ADULTE_NUIT * personnesRetenues * nuits;
-    const total = totalChambres + taxe;
+    const compte = { chambres: chambres.map((c) => c.total), personnes: personnesRetenues, nuits, taxe: TAXE_PAR_ADULTE_NUIT };
+    const total = totalSejour(compte);
     // Toutes les chambres partagent le meme groupe tarifaire — c'est la
     // contrainte — donc un seul tarif suffit a decrire le reglement.
     const tarif = tarifs.find((r) => r.Id === chambres[0].tarifId);
@@ -1882,6 +1913,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
         T.dontTaxe(montantCourt(taxe, langue)),
       ].filter(Boolean).join(" · "),
       totalFormate: montant(total, langue),
+      compte,
       /* ⚠️ C'EST CE BOOLEEN QUI CHOISIT LE MOTEUR DE PAIEMENT dans `Paiement`.
          Il vient de `SettlementAction` sur le groupe tarifaire Mews, jamais
          d'un identifiant de tarif ecrit en dur : le jour ou l'hotel ajoute un
@@ -1905,7 +1937,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
           : T.debitLong(m);
       })(),
     };
-  }, [chambres, lignesPanier, totalChambres, personnesRetenues,
+  }, [chambres, lignesPanier, personnesRetenues,
       categories, tarifs, groupes, arrivee, depart, nuits, langue, T]);
   /* Ce que la confirmation redit : le séjour à l'écran, ou celui rapporté de la page Stripe (`recapRetour`). */
   const recapConfirme = recapRetour ?? sejourAPayer;
@@ -1989,7 +2021,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
     <main className="bg-cream text-[#222] lg:flex lg:h-screen lg:min-h-[930px] lg:flex-col lg:overflow-hidden">
       {/* FERMETURE D'HIVER DES VOILES (Martin, 29/10/2026) : le bandeau s'éteint seul le 1er avril, et
           renvoie vers La Villa, qui reste à louer. */}
-      {new Date() < new Date("2027-04-01") && (
+      {jourParis() < REOUVERTURE_VOILES && (
         <div className="shrink-0 bg-navy text-white">
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5 text-sm lg:px-6">
             <p>{langue === "en"
@@ -2150,6 +2182,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
                   arrivee={arrivee || null}
                   depart={depart || null}
                   langue={langue}
+                  ouvreLe={REOUVERTURE_VOILES}
                   className="max-h-[52vh] lg:max-h-[58vh]"
                   onChange={(a, d) => {
                     setArrivee(a ?? "");
@@ -2280,6 +2313,10 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
           </h2>
 
           <div className="mt-3 min-h-0 flex-1 lg:overflow-y-auto">
+            {motPerdue && (
+              <p role="alert" className="mb-3 rounded-xl bg-[#fdf6f1] px-4 py-3 text-[14.5px] font-semibold leading-snug text-[#a8571f]">{motPerdue}</p>
+            )}
+
             {horsLigne && !erreur && (
               <div role="status" className="rounded-xl border border-[#e0cfc0] bg-[#fdfaf7] p-5">
                 <p className="font-semibold text-[#8a4b2a]">{T.horsLigne}</p>
@@ -2307,7 +2344,7 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
               <div>
                 {/* FERMETURE D'HIVER (29/10/2026) : le bandeau du haut ne se lit pas — Martin : « on le lit pas
                     en vrai ». La raison se dit donc ici, là où le client regarde quand rien ne sort. */}
-                {!tropLong && cherche && cherche.a < "2027-04-01" ? (
+                {!tropLong && cherche && cherche.a < REOUVERTURE_VOILES ? (
                   <>
                     <p className="font-serif text-2xl text-navy">{langue === "en" ? "We’re closed for winter." : "Nous sommes fermés pour l’hiver."}</p>
                     <p className="mt-2 max-w-md text-[15px] leading-relaxed text-[#6b7a82]">
@@ -3191,6 +3228,14 @@ export default function ReserverClient({ langue }: { langue: Langue }) {
             table: tableChoix, pax: personnesRetenues, langue,
           })}
           onFermer={() => setPaiementOuvert(false)}
+          saisie={saisie.current}
+          onPerdue={(mot, s) => {
+            saisie.current = s;
+            setPaiementOuvert(false);
+            defilerApres.current = true;
+            setMotPerdue(mot);
+            void lancer({ arrivee, depart, adultes });
+          }}
           onReserve={(r) => {
             setPaiementOuvert(false);
             setReserve(r);

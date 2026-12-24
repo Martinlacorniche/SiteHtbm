@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { jourParis } from "@/lib/jourParis";
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * Calendrier de séjour — deux tapes, pas six.
@@ -22,6 +23,8 @@ type Props = {
   onChange: (arrivee: string | null, depart: string | null) => void;
   langue: "fr" | "en";
   moisAffiches?: number;
+  /** Le premier jour réservable, quand l'hôtel est fermé d'ici là. L'accueil ne le donne pas : il sert aux deux hôtels. */
+  ouvreLe?: string;
   /** Hauteur laissée à l'appelant : bornée sur mobile, pleine colonne sur PC. */
   className?: string;
 };
@@ -41,24 +44,21 @@ const cle = (a: number, m: number, j: number) =>
   `${a}-${String(m + 1).padStart(2, "0")}-${String(j).padStart(2, "0")}`;
 
 export default function CalendrierSejour({
-  arrivee, depart, onChange, langue, moisAffiches = 12, className = "",
+  arrivee, depart, onChange, langue, moisAffiches = 12, ouvreLe, className = "",
 }: Props) {
-  const aujourdhui = useMemo(() => {
-    const d = new Date();
-    return cle(d.getFullYear(), d.getMonth(), d.getDate());
-  }, []);
+  const aujourdhui = useMemo(() => jourParis(), []);
 
   const mois = useMemo(() => {
-    const d = new Date();
+    const [anneeCourante, moisCourant] = aujourdhui.split("-").map(Number);
     return Array.from({ length: moisAffiches }, (_, i) => {
-      const m = new Date(d.getFullYear(), d.getMonth() + i, 1);
+      const m = new Date(anneeCourante, moisCourant - 1 + i, 1);
       const annee = m.getFullYear();
       const indexMois = m.getMonth();
       const premierJour = (new Date(annee, indexMois, 1).getDay() + 6) % 7; // lundi = 0
       const nbJours = new Date(annee, indexMois + 1, 0).getDate();
       return { annee, indexMois, premierJour, nbJours };
     });
-  }, [moisAffiches]);
+  }, [aujourdhui, moisAffiches]);
 
   /* À l'ouverture, le calendrier se pose sur le mois de l'arrivée. Il partait
    * toujours du mois en cours : pour un séjour de mai pris en novembre, le
@@ -111,7 +111,7 @@ export default function CalendrierSejour({
 
               {Array.from({ length: nbJours }, (_, i) => {
                 const jour = cle(annee, indexMois, i + 1);
-                const passe = jour < aujourdhui;
+                const passe = jour < aujourdhui || (!!ouvreLe && jour < ouvreLe);
                 const estArrivee = jour === arrivee;
                 const estDepart = jour === depart;
                 const dansSejour = !!(arrivee && depart && jour > arrivee && jour < depart);

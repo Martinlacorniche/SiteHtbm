@@ -9,6 +9,8 @@ import {
 import type { ConfigMoteur } from "@/lib/moteurNwh/mews";
 import { poserVente } from "@/lib/moteurNwh/reprise3ds";
 import { jalon } from "@/lib/moteurNwh/mesure";
+import { lireRefus } from "@/lib/refusVente";
+import { totalSejour, type CompteSejour } from "@/lib/totalSejour";
 import { garderVente, nouvelleCleEcran, venteGardee } from "@/lib/moteurNwh/venteEnCours";
 
 /* L'écran de règlement — DEUX CHEMINS, un par tarif.
@@ -110,7 +112,7 @@ const TEXTES = (tel: string, telEn: string) => ({
     stripeFlex: "Pour confirmer, vous enregistrez une carte en garantie sur la page sécurisée de notre banque : rien n’est débité, votre banque vous demande de valider (3-D Secure). Vous réglez à l’hôtel.",
     stripePrepaye: "Le séjour se règle maintenant, sur la page sécurisée de notre banque (3-D Secure).",
     boutonFlex: "Enregistrer ma carte en garantie",
-    boutonPrepaye: "Payer",
+    boutonPrepaye: (m: string) => `Payer ${m}`,
     pdj: (prix: string) => `Ajouter le petit-déjeuner (${prix} par personne et par nuit)`,
     pdjLegende: "Le petit-déjeuner, ce matin au lever du soleil",
     prenom: "Prénom", nom: "Nom", email: "Email", telephone: "Téléphone",
@@ -135,6 +137,11 @@ const TEXTES = (tel: string, telEn: string) => ({
       "Conformément à l'article L221-28 du code de la consommation, une réservation d'hébergement à date déterminée ne donne pas de droit de rétractation. Les conditions d'annulation de votre tarif s'appliquent.",
     champsManquants: "Il manque vos coordonnées : prénom, nom et email.",
     emailInvalide: "Cette adresse email ne semble pas valide.",
+    requis: "À remplir",
+    emailFaux: "Adresse à vérifier",
+    /* La vente n'est pas faite parce que la chambre ou le prix a bougé : la page montre aussitôt ce qui reste. */
+    partie: "Cette chambre vient d'être prise : rien n'a été réservé ni débité. Voici ce qui reste.",
+    prixChange: "Le prix vient de changer : rien n'a été réservé ni débité. Voici les prix à jour.",
     expInvalide: "La date d'expiration doit s'écrire MM/AA.",
     carteRefusee: "Votre carte n'a pas été acceptée. Vérifiez le numéro, la date et le cryptogramme.",
     plusDispo: "Cette chambre vient d'être prise. Revenez en arrière pour en choisir une autre.",
@@ -155,7 +162,7 @@ const TEXTES = (tel: string, telEn: string) => ({
     stripeFlex: "To confirm, register a card as a guarantee on our bank's secure page: nothing is charged, your bank asks you to approve (3-D Secure). You pay at the hotel.",
     stripePrepaye: "Your stay is paid now, on our bank's secure page (3-D Secure).",
     boutonFlex: "Register my card as a guarantee",
-    boutonPrepaye: "Pay",
+    boutonPrepaye: (m: string) => `Pay ${m}`,
     pdj: (prix: string) => `Add breakfast (${prix} per person per night)`,
     pdjLegende: "Breakfast this morning, at sunrise",
     prenom: "First name", nom: "Last name", email: "Email", telephone: "Phone",
@@ -180,6 +187,10 @@ const TEXTES = (tel: string, telEn: string) => ({
       "Under French consumer law (art. L221-28), accommodation booked for a set date carries no right of withdrawal. Your rate's cancellation terms apply.",
     champsManquants: "Your details are incomplete: first name, last name and email.",
     emailInvalide: "That email address doesn't look valid.",
+    requis: "Required",
+    emailFaux: "Please check this address",
+    partie: "That room has just been taken: nothing was booked or charged. Here is what is left.",
+    prixChange: "The price has just changed: nothing was booked or charged. Here are the current prices.",
     expInvalide: "The expiry date should read MM/YY.",
     carteRefusee: "Your card wasn't accepted. Check the number, the expiry date and the security code.",
     plusDispo: "That room has just been taken. Go back to choose another one.",
@@ -209,6 +220,8 @@ export type SejourAPayer = {
   chambres?: string;
   /** Le total, formaté dans la langue de la page. */
   totalFormate: string;
+  /** De quoi refaire le total quand le client coche le petit-déjeuner (`totalSejour`). */
+  compte: CompteSejour;
   /** Ce qui va arriver à la carte, en une phrase — calculé depuis le groupe
    *  tarifaire Mews, jamais écrit en dur. Vide si Mews ne dit rien. */
   reglement: string;
@@ -222,10 +235,12 @@ export type SejourAPayer = {
 };
 
 type Client = { prenom: string; nom: string; email: string; telephone: string };
+/** Ce que le client a déjà tapé : rendu à l'écran suivant quand la vente est à refaire. */
+export type Saisie = Client & { mot: string };
 type Ouverte = { groupeId: string; numeros: string[]; reservationIds: string[]; demandeId: string };
 
 export default function Paiement({
-  sejour, langue, cfg, hotel, maison, telHotel, onFermer, onReserve,
+  sejour, langue, cfg, hotel, maison, telHotel, onFermer, onReserve, saisie = null, onPerdue,
 }: {
   sejour: SejourAPayer;
   langue: Langue;
@@ -240,6 +255,9 @@ export default function Paiement({
   telHotel: string;
   onFermer: () => void;
   onReserve: (resa: { groupeId: string; numeros: string[]; client: Client }) => void;
+  saisie?: Saisie | null;
+  /** La chambre est partie, ou son prix a bougé : la page le dit et relance la recherche. */
+  onPerdue: (mot: string, saisie: Saisie) => void;
 }) {
   const T = TEXTES(telHotel, telInternational(telHotel))[langue];
   /* Cet écran-ci : la vente qu'il a lui-même ouverte n'est pas « la précédente » (voir `venteEnCours.ts`). */
@@ -259,11 +277,13 @@ export default function Paiement({
   const personnesSejour = sejour.lignes.reduce((s, l) => s + l.adultes, 0);
   const montantPdj = (cfg.pdjPrix ?? 0) * personnesSejour * nuitsSejour;
 
-  const [prenom, setPrenom] = useState("");
-  const [nom, setNom] = useState("");
-  const [email, setEmail] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [motHotel, setMotHotel] = useState("");
+  const [prenom, setPrenom] = useState(saisie?.prenom ?? "");
+  const [nom, setNom] = useState(saisie?.nom ?? "");
+  const [email, setEmail] = useState(saisie?.email ?? "");
+  const [telephone, setTelephone] = useState(saisie?.telephone ?? "");
+  const [motHotel, setMotHotel] = useState(saisie?.mot ?? "");
+  /* Le client a touché le bouton : à partir de là, chaque champ dit ce qui lui manque. */
+  const [verifie, setVerifie] = useState(false);
   const [porteur, setPorteur] = useState("");
   const [exp, setExp] = useState("");
 
@@ -290,6 +310,24 @@ export default function Paiement({
   const client = (): Client => ({
     prenom: prenom.trim(), nom: nom.trim(), email: email.trim(), telephone: telephone.trim(),
   });
+
+  const faute = {
+    prenom: verifie && !prenom.trim() ? T.requis : null,
+    nom: verifie && !nom.trim() ? T.requis : null,
+    email: !verifie || emailOk ? null : email.trim() ? T.emailFaux : T.requis,
+  };
+  /** Le bouton reste actif : s'il manque quelque chose, on le montre et on y va. */
+  const coordonneesPretes = () => {
+    if (coordonneesOk) return true;
+    setVerifie(true);
+    const premier = !prenom.trim() ? "prenom" : !nom.trim() ? "nom" : "email";
+    boite.current?.querySelector<HTMLInputElement>(`input[name="${premier}"]`)?.focus();
+    return false;
+  };
+
+  /* 🔑 LE MONTANT AFFICHÉ, AU CENTIME CELUI QUI SERA DÉBITÉ : il part avec la réservation, et NWH ne vend pas à un autre. */
+  const total = totalSejour({ ...sejour.compte, petitDejeuner: parStripe && petitDej ? cfg.pdjPrix ?? 0 : 0 });
+  const totalFormate = total.toLocaleString(langue === "fr" ? "fr-FR" : "en-GB", { style: "currency", currency: "EUR" });
 
   const relacher = () => { setEnvoi(false); setEtape(null); enCours.current = false; };
 
@@ -525,9 +563,10 @@ export default function Paiement({
   const reserverSurPlace = async () => {
     if (enCours.current) return;
     setErreur(null);
-    if (!coordonneesOk) { setErreur(prenom.trim() && nom.trim() ? T.emailInvalide : T.champsManquants); return; }
+    if (!coordonneesPretes()) return;
     enCours.current = true;
     setEnvoi(true);
+    jalon(maison, "reserver");
     const precedente = venteGardee(hotel);
     try {
       const r = await fetch("/api/corniche/reserver", {
@@ -541,14 +580,21 @@ export default function Paiement({
           sejour: {
             lignes: sejour.lignes, arrivee: sejour.arrivee, depart: sejour.depart,
             notes: motHotel.trim() || undefined,
-            ...(parStripe ? { petitDejeuner: petitDej } : {}),
+            ...(parStripe ? { petitDejeuner: petitDej, totalAffiche: total } : {}),
           },
           /* Site vitrine : Stripe revient sur cette page (le serveur borne le chemin). */
           pageRetour: window.location.pathname,
         }),
       });
       const j = await r.json().catch(() => null);
-      if (r.status === 409) { setErreur(typeof j?.message === "string" ? j.message : T.plusDispo); relacher(); return; }
+      const refuse = () => {
+        const refus = lireRefus(r.status, j);
+        jalon(maison, "vente_echec", { raison: refus.perdue === "prix" ? "prix_change" : refus.perdue ?? (j?.erreur === "refus" ? "refus" : "panne") });
+        relacher();
+        if (refus.perdue) onPerdue(refus.perdue === "prix" ? T.prixChange : T.partie, { ...client(), mot: motHotel });
+        else setErreur(refus.message ?? T.echec);
+      };
+      if (r.status === 409) { refuse(); return; }
       /* HotSoft : la chambre est tenue, la suite se passe chez Stripe — on y part, et le retour
        * revient sur cette page avec `?vente=`, que le moteur relit. */
       /* 🔴 LE JALON `carte` MANQUAIT ICI, et c'est le chemin de TOUTES les ventes de la Corniche : le
@@ -569,13 +615,12 @@ export default function Paiement({
         return;
       }
       if (!r.ok || !j?.termine) {
-        /* Le message du serveur quand il en a un : lui seul sait POURQUOI. */
-        setErreur(typeof j?.message === "string" ? j.message : T.echec);
-        relacher();
+        refuse();
         return;
       }
       onReserve({ groupeId: String(j.groupeId ?? ""), numeros: (j.numeros ?? []) as string[], client: client() });
     } catch {
+      jalon(maison, "vente_echec", { raison: "panne" });
       setErreur(T.echec);
       relacher();
     }
@@ -767,23 +812,32 @@ export default function Paiement({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [envoi, ouverte]);
 
-  const champ = "w-full rounded-xl border border-[#e3e0d9] bg-white px-3.5 py-2.5 text-[15px] text-navy outline-none transition-colors placeholder:text-[#b0b6ba] focus:border-gold";
+  const champ = "w-full scroll-mt-10 rounded-xl border border-[#e3e0d9] bg-white px-3.5 py-2.5 text-[16px] text-navy outline-none sm:text-[15px] transition-colors placeholder:text-[#b0b6ba] focus:border-gold";
   const etiquette = "block text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8a9299]";
+
+  /* Ce qui manque se dit sur la ligne du nom du champ : rien ne descend quand le message paraît. */
+  const nomDuChamp = (texte: string, manque: string | null) => (
+    <span className="flex items-baseline justify-between gap-2">
+      <span className={etiquette}>{texte}</span>
+      {manque && <span role="alert" className="text-[12px] font-semibold leading-none text-[#a8571f]">{manque}</span>}
+    </span>
+  );
+  const bord = (manque: string | null) => (manque ? { "aria-invalid": true, style: { borderColor: "#a8571f" } } : {});
 
   // Les coordonnées : les mêmes des deux côtés, elles ne se dupliquent pas.
   const coordonnees = (
     <div className="mt-5 grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1.5">
-        <span className={etiquette}>{T.prenom}</span>
-        <input className={champ} value={prenom} onChange={(e) => setPrenom(e.target.value)} autoComplete="given-name" />
+        {nomDuChamp(T.prenom, faute.prenom)}
+        <input name="prenom" {...bord(faute.prenom)} className={champ} value={prenom} onChange={(e) => setPrenom(e.target.value)} autoComplete="given-name" />
       </label>
       <label className="grid gap-1.5">
-        <span className={etiquette}>{T.nom}</span>
-        <input className={champ} value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="family-name" />
+        {nomDuChamp(T.nom, faute.nom)}
+        <input name="nom" {...bord(faute.nom)} className={champ} value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="family-name" />
       </label>
       <label className="grid gap-1.5 sm:col-span-2">
-        <span className={etiquette}>{T.email}</span>
-        <input className={champ} type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+        {nomDuChamp(T.email, faute.email)}
+        <input name="email" {...bord(faute.email)} className={champ} type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
       </label>
       <label className="grid gap-1.5 sm:col-span-2">
         <span className={etiquette}>{T.telephone}</span>
@@ -844,7 +898,7 @@ export default function Paiement({
             argent sans redire pourquoi, ni combien. */}
         <div className="mt-4 flex items-baseline justify-between gap-3 rounded-xl bg-[#faf7f1] px-4 py-3">
           <span className="text-[13.5px] leading-snug text-[#3c4a52]">{sejour.resume}</span>
-          <span className="shrink-0 text-[20px] font-bold tabular-nums text-navy">{sejour.totalFormate}</span>
+          <span className="shrink-0 text-[20px] font-bold tabular-nums text-navy">{totalFormate}</span>
         </div>
 
         {horsMews ? (
@@ -867,10 +921,10 @@ export default function Paiement({
             </p>
             {messageErreur}
             <button
-              type="button" onClick={reserverSurPlace} disabled={!coordonneesOk || envoi}
+              type="button" onClick={reserverSurPlace} disabled={envoi}
               className="mt-4 w-full rounded-full bg-gold px-6 py-3.5 text-[16px] font-bold text-navy-deep transition hover:brightness-105 disabled:cursor-not-allowed disabled:bg-[#ddd8ce] disabled:text-[#9a9a95]"
             >
-              {envoi ? (etape ?? T.envoi) : parStripe ? (sejour.debite ? T.boutonPrepaye : T.boutonFlex) : T.reserverSurPlace}
+              {envoi ? (etape ?? T.envoi) : parStripe ? (sejour.debite ? T.boutonPrepaye(totalFormate) : T.boutonFlex) : T.reserverSurPlace}
             </button>
           </>
         ) : !sejour.debite ? (

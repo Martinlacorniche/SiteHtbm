@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { jourParis } from "@/lib/jourParis";
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * Calendrier de séjour — deux tapes, pas six.
@@ -43,22 +44,19 @@ const cle = (a: number, m: number, j: number) =>
 export default function CalendrierSejour({
   arrivee, depart, onChange, langue, moisAffiches = 12, className = "",
 }: Props) {
-  const aujourdhui = useMemo(() => {
-    const d = new Date();
-    return cle(d.getFullYear(), d.getMonth(), d.getDate());
-  }, []);
+  const aujourdhui = useMemo(() => jourParis(), []);
 
   const mois = useMemo(() => {
-    const d = new Date();
+    const [anneeCourante, moisCourant] = aujourdhui.split("-").map(Number);
     return Array.from({ length: moisAffiches }, (_, i) => {
-      const m = new Date(d.getFullYear(), d.getMonth() + i, 1);
+      const m = new Date(anneeCourante, moisCourant - 1 + i, 1);
       const annee = m.getFullYear();
       const indexMois = m.getMonth();
       const premierJour = (new Date(annee, indexMois, 1).getDay() + 6) % 7; // lundi = 0
       const nbJours = new Date(annee, indexMois + 1, 0).getDate();
       return { annee, indexMois, premierJour, nbJours };
     });
-  }, [moisAffiches]);
+  }, [aujourdhui, moisAffiches]);
 
   /* À l'ouverture, le calendrier se pose sur le mois de l'arrivée. Il partait
    * toujours du mois en cours : pour un séjour de mai pris en novembre, le

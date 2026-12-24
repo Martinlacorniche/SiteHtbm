@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Calendar, Minus, Plus, X } from "lucide-react";
+import { jourApres, jourParis, sejourAVenir } from "@/lib/jourParis";
 import CalendrierSejour from "./reserver/CalendrierSejour";
 import { lienReservation } from "@/lib/site";
 
@@ -97,9 +98,8 @@ export default function RechercheAccueil({ langue }: { langue: Langue }) {
    * suite. Posé après le montage : la date du serveur n'est pas celle du visiteur. Le « dès » général ne
    * sert plus que si la recherche du jour n'a pas pu partir. */
   useEffect(() => {
-    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const auj = new Date(), dem = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate() + 1);
-    setArrivee(iso(auj)); setDepart(iso(dem));
+    const soir = jourParis();
+    setArrivee(soir); setDepart(jourApres(soir, 1));
     fetch("/api/dispo-accueil").then((r) => (r.ok ? r.json() : null)).then((j) => j && setApercu(j)).catch(() => {});
   }, []);
 
@@ -117,6 +117,9 @@ export default function RechercheAccueil({ langue }: { langue: Langue }) {
   const pret = !!arrivee && !!depart;
   const chercher = async () => {
     if (!arrivee || !depart) { setFeuille(true); return; }
+    /* Onglet rouvert après minuit : on repart de ce soir ; le changement de dates relance la recherche. */
+    const soir = sejourAVenir(arrivee, depart);
+    if (soir.arrivee !== arrivee) { setArrivee(soir.arrivee); setDepart(soir.depart); return; }
     setCharge(true);
     try {
       const q = new URLSearchParams({ arrivee, depart, adultes: String(adultes) });

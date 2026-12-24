@@ -36,6 +36,8 @@ export type Etape =
   | "offres"      // au moins une chambre est proposée
   | "choix"       // une chambre est sélectionnée
   | "paiement"    // le PANNEAU de paiement s'ouvre — pas la carte
+  | "reserver"    // il a cliqué pour réserver, coordonnées bonnes : l'écart avec la suite dit combien il a attendu
+  | "vente_echec" // SORTIE : la réservation n'a pas été faite, `raison` dit pourquoi
   | "carte"       // la carte est saisie et la réservation posée chez Mews
   | "3ds"         // la banque réclame le client : on l'envoie s'authentifier
   | "3ds_echec"   // il revient SANS authentification : la vente ne peut pas se fermer
@@ -76,7 +78,7 @@ export type Contexte = {
   montant?: number;
   arrivee?: string;
   personnes?: number;
-  raison?: "complet" | "trop_long";
+  raison?: "complet" | "trop_long" | "ferme" | "pris" | "prix_change" | "refus" | "panne";
 };
 
 /* ── D'OÙ VIENT LE VISITEUR ─────────────────────────────────────────────────
@@ -131,7 +133,7 @@ export function jalon(etape: Etape, extras?: Contexte): void {
   posees.add(etape);
   try {
     const nombre = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-    void supabase.from("moteur_evenements").insert({
+    const ligne = {
       hotel: "voiles",
       session: s,
       etape,
@@ -143,6 +145,11 @@ export function jalon(etape: Etape, extras?: Contexte): void {
       // Sur chaque ligne et pas seulement la première : une session dont
       // l'ouverture s'est perdue garde son origine.
       provenance: provenance(),
-    }).then(undefined, () => { /* silence : voir l'en-tête */ });
+    };
+    void supabase.from("moteur_evenements").insert(ligne).then(({ error }) => {
+      /* « Fermé » n'est connu de la table qu'après la migration 530 (NWH) : avant elle, le jalon garde l'ancien mot
+         plutôt que de se perdre. */
+      if (error && ligne.raison === "ferme") void supabase.from("moteur_evenements").insert({ ...ligne, raison: "complet" }).then(undefined, () => {});
+    }, () => { /* silence : voir l'en-tête */ });
   } catch { /* idem */ }
 }
