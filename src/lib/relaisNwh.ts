@@ -27,6 +27,10 @@ export async function relayerVersNwh(req: Request, chemin: string): Promise<Resp
   const entetes: Record<string, string> = { [ENTETE_RELAIS]: secret };
   const type = req.headers.get("content-type");
   if (type) entetes["content-type"] = type;
+  /* L'adresse du visiteur, pour que NWH compte les codes de groupe ratés par personne. Celle que Netlify a vue, jamais
+     un en-tête que le navigateur peut écrire. */
+  const ip = req.headers.get("x-nf-client-connection-ip");
+  if (ip) entetes["x-nwh-ip"] = ip;
 
   try {
     const r = await fetch(`${base}${chemin}`, { method: methode, headers: entetes, body: corps, cache: "no-store" });
