@@ -25,8 +25,9 @@ type Politique = {
   url?: string;
 };
 
-/** Les conditions d'un séjour vendu à un agent. */
-export function conditions(site: string, taxeParNuitee: number): Politique[] {
+/** Les conditions d'un séjour vendu à un agent.
+ *  `surLeSite` : la session est un devis, le client choisit son tarif et paie dans le tunnel de l'hôtel. */
+export function conditions(site: string, taxeParNuitee: number, surLeSite = false): Politique[] {
   return [
     {
       /* 🔴 EN PREMIER, ET SANS ADOUCISSEMENT. */
@@ -41,15 +42,19 @@ export function conditions(site: string, taxeParNuitee: number): Politique[] {
              qu'elle est — une condition de vente opposable. */
           + 'Le client est réputé les avoir acceptées en réglant. '
           + 'Un tarif flexible, annulable sans frais jusqu’au jour d’arrivée à 18 h (heure de Paris), '
-          + 'existe mais ne se réserve pas par agent : il est disponible sur le site de l’hôtel.',
+          + (surLeSite
+            ? 'est proposé sur la même page de réservation.'
+            : 'existe mais ne se réserve pas par agent : il est disponible sur le site de l’hôtel.'),
       },
       url: `${site}${CGV}`,
     },
     {
       type: 'com.htbm.policy.payment',
       description: {
-        plain:
-          'Le paiement se fait à la réservation, par jeton de paiement partagé Stripe. '
+        plain: surLeSite
+          ? 'Le paiement se fait sur le site de l’hôtel, au moment de réserver (`continue_url`). '
+            + 'Aucune chambre n’est tenue avant.'
+          : 'Le paiement se fait à la réservation, par jeton de paiement partagé Stripe. '
           + 'Si la banque du client réclame une authentification, rien n’est débité : '
           + 'un lien de paiement valable 15 minutes est renvoyé, et la chambre est tenue pendant ces 15 minutes.',
       },

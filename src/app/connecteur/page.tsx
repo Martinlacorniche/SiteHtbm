@@ -37,8 +37,7 @@ export default function Connecteur() {
           </li>
           <li>
             <strong>Il n’annule ni ne modifie aucune réservation.</strong> Ces opérations
-            n’existent pas : le tarif vendu par cet intermédiaire est prépayé et non
-            remboursable, et les dates ne peuvent pas être changées.
+            n’existent pas ici : elles se demandent à l’hôtel.
           </li>
           <li>
             <strong>Il ne demande ni compte ni mot de passe.</strong> Aucune authentification,
@@ -52,10 +51,14 @@ export default function Connecteur() {
           L’établissement : situation, étoiles, horaires d’arrivée et de départ, ce qui est
           compris et ce qui ne l’est pas, conditions tarifaires, taxe de séjour.
         </Outil>
-        <Outil nom="create_booking_session" lecture>
-          Une chambre réellement disponible pour des dates et une occupation, avec sa
-          description, ses photos et son prix tout compris. Ouvre une session de devis : rien
-          n’est tenu, rien n’est vendu.
+        <Outil nom="check_availability" lecture>
+          Les chambres libres des deux hôtels à des dates données, avec le tarif prépayé et le
+          tarif flexible, taxe de séjour comprise. Distingue « complet », « fermé » et « pas de
+          réponse ».
+        </Outil>
+        <Outil nom="create_booking_session">
+          Un devis pour une chambre et des dates, avec le lien pour finir sur le site de
+          l’hôtel. Rien n’est tenu, rien n’est vendu.
         </Outil>
         <Outil nom="get_booking_session / update_booking_session">
           Relire un devis, ou y indiquer qui réserve.
@@ -105,9 +108,8 @@ export default function Connecteur() {
         <p>
           MCP, transport HTTP. Versions acceptées : 2024-11-05, 2025-03-26, 2025-06-18. Le
           serveur expose également un profil{' '}
-          <a href="/.well-known/ucp" className="underline">Universal Commerce Protocol</a>, dont
-          la capacité <code className="text-sm">dev.ucp.lodging.booking</code> permet une
-          réservation complète, paiement inclus, sur une adresse distincte de celle-ci.
+          <a href="/.well-known/ucp" className="underline">Universal Commerce Protocol</a>, qui
+          dit ce que chaque hôtel accepte d’un agent.
         </p>
       </Bloc>
 

@@ -40,6 +40,7 @@ import { ouvrirAcces } from '@/lib/ucp/acces';
 import { conditions } from '@/lib/ucp/conditions';
 import { randomBytes } from 'node:crypto';
 import { SITE_URL } from '@/lib/site';
+import { taxeSejour } from '@/lib/taxeSejour';
 import { supabaseServer } from '@/lib/supabase-server';
 import { HOTEL_CORNICHE } from '@/lib/moteurNwh/pageCorniche';
 
@@ -225,16 +226,9 @@ const ESTDATE = /^\d{4}-\d{2}-\d{2}$/;
  * ⚠️ ET ELLE SE LIT, ELLE NE SE CODE PAS EN DUR : c'est une décision
  * municipale, elle change. Sans elle, on n'annonce pas de prix du tout —
  * mieux vaut refuser de vendre que vendre au mauvais prix. */
-let taxeCache: { quand: number; valeur: number } | null = null;
 async function taxeSejourParNuitee(): Promise<number> {
-  if (taxeCache && Date.now() - taxeCache.quand < 600_000) return taxeCache.valeur;
-  const { data, error } = await supabaseServer
-    .from('hotels').select('taxe_sejour').eq('id', HOTEL_NWH).maybeSingle();
-  const v = Number(data?.taxe_sejour);
-  if (error || !Number.isFinite(v)) {
-    throw new ErreurUcp('Le tarif ne peut pas être établi : taxe de séjour indisponible.', 'unavailable');
-  }
-  taxeCache = { quand: Date.now(), valeur: v };
+  const v = await taxeSejour(HOTEL_NWH);
+  if (v === null) throw new ErreurUcp('Le tarif ne peut pas être établi : taxe de séjour indisponible.', 'unavailable');
   return v;
 }
 
@@ -250,17 +244,11 @@ export async function creerSession(d: DemandeSejour): Promise<Session> {
     throw new ErreurUcp('Occupation invalide : de 1 à 4 adultes.');
   }
 
-  /* ⛔ LES VOILES SUR LESSCLIC (10/11/2026) : la vente par agent passe par Mews de bout en bout (option posée par le
-   * Connector, folio relu, débit du jeton, confirmation) et n'a pas encore son chemin chez NWH. On ne tient donc
-   * aucune chambre : l'agent l'apprend AVANT de promettre un prix, et renvoie au moteur du site, qui vend par lessclic.
-   * Les dates voisines (`alternatives`) suivent, elles, la bonne source. */
-  if ((await moteurVoilesServeur()).mode !== 'mews') {
-    throw new ErreurUcp(
-      'La réservation par agent des Voiles est momentanément suspendue (changement de système de réservation). '
-      + `Le client peut réserver directement sur ${SITE_URL}/reserver.`,
-      'unavailable',
-    );
-  }
+  /* 🔑 LES VOILES SUR LESSCLIC : L'AGENT DONNE LE VRAI PRIX, LE CLIENT PAIE SUR LE SITE (24/12/2026). Du 10/11 au 24/12
+   * cette session était refusée, et un assistant à qui l'on demandait un prix aux Voiles n'en avait aucun. La vente par
+   * jeton, elle, reste coupée : elle passait par Mews de bout en bout et n'a pas son chemin chez NWH. La session est
+   * donc un devis, sans moyen de paiement, avec le lien du tunnel. Rien n'est tenu, et ça se dit. */
+  const surLeSite = (await moteurVoilesServeur()).mode !== 'mews';
 
   const [dispo, categories] = await Promise.all([
     disponibiliteVoiles({ arrivee: d.arrivee, depart: d.depart, adultes: d.adultes, langue: 'fr' }),
@@ -394,8 +382,9 @@ export async function creerSession(d: DemandeSejour): Promise<Session> {
       status: 'success',
       capabilities: { 'dev.ucp.lodging.booking': [{ version: UCP_VERSION }] },
       /* Le même handler que le profil, répété ici : la spécification permet à
-         l'agent de le lire sur la session sans relire `/.well-known/ucp`. */
-      payment_handlers: { [HANDLER_ID]: [HANDLER] },
+         l'agent de le lire sur la session sans relire `/.well-known/ucp`.
+         Jamais sur une session qui renvoie au tunnel. */
+      ...(surLeSite ? {} : { payment_handlers: { [HANDLER_ID]: [HANDLER] } }),
     },
     id,
     /* 🔑 LE STATUT DIT CE QU'IL MANQUE, ET RIEN D'AUTRE.
@@ -411,7 +400,7 @@ export async function creerSession(d: DemandeSejour): Promise<Session> {
      * lever : mesuré le 28/09, une carte soumise au 3-D Secure sort en
      * `requires_action`, et rien n'est alors ni débité ni réservé. Sans cette
      * URL, ces clients-là seraient perdus en silence. */
-    status: d.client?.nom ? 'ready_for_complete' : 'incomplete',
+    status: surLeSite ? 'requires_escalation' : d.client?.nom ? 'ready_for_complete' : 'incomplete',
     property: PROPRIETE,
     stays: [stay],
     currency: 'EUR',
@@ -426,7 +415,7 @@ export async function creerSession(d: DemandeSejour): Promise<Session> {
      * ne suit pas les liens ; il répète ce qu'on lui donne. La première dit
      * que le séjour n'est ni annulable ni modifiable — c'est celle qu'un
      * client doit entendre avant de payer, pas après. */
-    policies: conditions(SITE_URL, await taxeSejourParNuitee()),
+    policies: conditions(SITE_URL, await taxeSejourParNuitee(), surLeSite),
     links: [
       { type: 'terms_of_service', url: `${SITE_URL}/cgv` },
       /* Le lien était mort — `/confidentialite` n'avait jamais été écrite, et
@@ -436,6 +425,9 @@ export async function creerSession(d: DemandeSejour): Promise<Session> {
     ],
     continue_url: `${SITE_URL}/reserver?arrivee=${d.arrivee}&depart=${d.depart}&adultes=${d.adultes}&ucp=${id}`,
     expires_at: new Date(Date.now() + DUREE_SESSION_MS).toISOString(),
+    ...(surLeSite ? { messages: [{ type: 'info', content: { plain:
+      'La réservation se termine sur le site de l’hôtel : `continue_url` y ouvre la même recherche. '
+      + 'Aucune chambre n’est tenue d’ici là. Un tarif flexible, annulable, y est aussi proposé.' } }] } : {}),
   };
 
   const session: Session = {
@@ -486,7 +478,7 @@ export async function completerSession(
      vend plus. Rien n'a été tenu ni débité. */
   if ((await moteurVoilesServeur()).mode !== 'mews') {
     throw new ErreurUcp(
-      `La réservation par agent des Voiles est momentanément suspendue : rien n'a été réservé ni débité. Réservez sur ${SITE_URL}/reserver.`,
+      `La réservation des Voiles se termine sur le site de l’hôtel : rien n'a été réservé ni débité. Le client réserve sur ${SITE_URL}/reserver?arrivee=${session.demande.arrivee}&depart=${session.demande.depart}&adultes=${session.demande.adultes}`,
       'unavailable',
     );
   }

@@ -30,6 +30,7 @@ const DECOUVRIR: Record<"fr" | "en", { href: string; libelle: string }[]> = {
     { href: "/villa-les-voiles-toulon", libelle: "La Villa, privatisable" },
     { href: "/hotel-seminaire-toulon", libelle: "Séminaires & groupes" },
     { href: "/ou-dormir-a-toulon", libelle: "Où dormir à Toulon" },
+    { href: "/disponibilites", libelle: "Disponibilités et prix" },
   ],
   en: [
     { href: "/en/seafront-hotel-toulon", libelle: "Seafront hotel" },

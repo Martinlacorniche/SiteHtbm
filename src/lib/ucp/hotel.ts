@@ -98,17 +98,16 @@ export function ficheHotel() {
     rooms: {
       total: 16,
       notes: 'Trois catégories : Individuelle, Confort, Supérieure (vue sur la rade). '
-        + 'Le détail, les photos et le prix du jour s’obtiennent par `create_booking_session`.',
+        + 'Le détail et le prix du jour s’obtiennent par `check_availability`.',
       accessible: 'Une chambre Confort est accessible PMR, selon disponibilité.',
     },
 
     rates: {
-      /* ⚠️ CE QU'UN AGENT PEUT ACHETER, ET CE QU'IL NE PEUT PAS. Le flexible
-       * existe et se vend — mais pas par agent, faute de pouvoir en garantir
-       * le paiement. Le taire ferait croire qu'il n'existe pas. */
-      agent_bookable: 'Tarif prépayé uniquement : réglé en totalité à la réservation, non remboursable.',
-      also_sold: 'Un tarif flexible existe, annulable sans frais jusqu’au jour d’arrivée à 18 h '
-        + '(heure de Paris). Il ne se réserve pas par agent : réservez-le sur le site.',
+      /* ⚠️ OÙ ÇA SE PAIE. Depuis lessclic, un agent donne le prix et prépare ; le client choisit son tarif et règle
+       * sur le site. Le dire évite une promesse de réservation « ici même ». */
+      how_to_book: 'La réservation se termine sur le site de l’hôtel (`booking_url`), avec les deux tarifs.',
+      prepaid: 'Tarif prépayé : réglé en totalité à la réservation, non remboursable.',
+      flexible: 'Tarif flexible : annulable sans frais jusqu’au jour d’arrivée à 18 h (heure de Paris), carte en garantie.',
       city_tax: 'Taxe de séjour 1,86 € par adulte et par nuit, déjà comprise dans les prix annoncés.',
       all_inclusive: 'Les prix sont tout compris, petit-déjeuner et taxe de séjour inclus.',
     },

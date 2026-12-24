@@ -68,8 +68,7 @@ function fiches(): Fiche[] {
       motsCles: ['chambre', 'lit', 'double', 'twin', 'famille', 'pmr', 'handicap',
         'accessible', 'surface', 'balcon', 'vue', 'mer'],
       url: `${SITE_URL}/reserver`,
-      texte: `${h.rooms.total} chambres. ${h.rooms.notes} ${h.rooms.accessible} `
-        + 'Le détail, les photos et le prix du jour s’obtiennent par create_booking_session.',
+      texte: `${h.rooms.total} chambres. ${h.rooms.notes} ${h.rooms.accessible}`,
     },
     {
       id: 'rooftop',
@@ -88,7 +87,7 @@ function fiches(): Fiche[] {
       motsCles: ['annuler', 'annulation', 'rembourser', 'remboursement', 'modifier',
         'changer', 'date', 'flexible', 'prepaye', 'paiement', 'carte', 'identite', 'police'],
       url: `${SITE_URL}/cgv`,
-      texte: `${h.rates.agent_bookable} ${h.rates.also_sold} `
+      texte: `${h.rates.prepaid} ${h.rates.flexible} ${h.rates.how_to_book} `
         + 'Une pièce d’identité est demandée à l’arrivée ; pour un client étranger, une fiche '
         + 'de police est obligatoire.',
     },

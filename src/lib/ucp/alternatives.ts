@@ -18,6 +18,8 @@ import { estPrepaye } from '@/lib/mewsBooking';
 /* La disponibilité des Voiles à la bonne source : Mews, ou NWH → lessclic après la bascule (`moteurVoilesServeur`). */
 import { disponibiliteVoiles } from '@/lib/moteurVoilesServeur';
 import { supabaseServer } from '@/lib/supabase-server';
+import { taxeSejour } from '@/lib/taxeSejour';
+import { totalSejour } from '@/lib/totalSejour';
 
 export type Alternative = {
   arrivee: string;
@@ -89,8 +91,9 @@ async function duMiroir(
         let total = 0; let bon = true;
         for (const n of nuitsDuSejour) {
           const r = parDate.get(n);
-          const prix = r?.prix_prepaye != null ? Number(r.prix_prepaye)
-            : r?.prix_ttc != null ? Number(r.prix_ttc) : null;
+          /* ⛔ LE PRÉPAYÉ OU RIEN. `prix_ttc` est depuis lessclic le prix des OTA : le rendre ici annoncerait plus cher
+             que le direct. Sans prépayé, on rend la main au moteur. */
+          const prix = r?.prix_prepaye != null ? Number(r.prix_prepaye) : null;
           const capacite = r?.pax == null ? 2 : Number(r.pax);
           if (!r || prix == null || prix <= 0 || r.ferme || Number(r.dispo ?? 0) <= 0
               || capacite !== adultes
@@ -114,6 +117,11 @@ export async function alternatives(
   { arrivee, depart, adultes, combien = 3 }:
   { arrivee: string; depart: string; adultes: number; combien?: number },
 ): Promise<Alternative[]> {
+  /* 🔴 LA TAXE DE SÉJOUR, AJOUTÉE UNE FOIS ICI (24/12/2026). Les deux sources rendent la chambre seule, et l'outil
+   * annonce « tout compris » : il disait 217,80 € pour un séjour réglé 225,24 €. Illisible, on ne donne pas de prix. */
+  const taxe = await taxeSejour(HOTEL_NWH);
+  if (taxe === null) throw new Error('taxe de séjour indisponible');
+
   const nuits = Math.round(
     (Date.parse(`${depart}T00:00:00Z`) - Date.parse(`${arrivee}T00:00:00Z`)) / 86_400_000,
   );
@@ -128,7 +136,10 @@ export async function alternatives(
    * trouve rien, on redescend sur les sondages ci-dessous : une alternative
    * ratée vaut mieux qu'une alternative fausse, et mieux que pas de réponse. */
   const rapide = await duMiroir({ arrivee, nuits, adultes, combien, decalages, aujourdHui });
-  if (rapide) return rapide;
+  const avecTaxe = (l: Alternative[]) => l.map((a) => ({
+    ...a, total: totalSejour({ chambres: [a.total], personnes: adultes, nuits, taxe }),
+  }));
+  if (rapide) return avecTaxe(rapide);
 
   const out: Alternative[] = [];
   for (const d of decalages) {
@@ -158,5 +169,5 @@ export async function alternatives(
       /* Une fenêtre fermée n'est pas une erreur : on essaie la suivante. */
     }
   }
-  return out;
+  return avecTaxe(out);
 }

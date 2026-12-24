@@ -27,6 +27,8 @@ const STATIC_PATHS: { path: string; priority: number; changeFreq: MetadataRoute.
   // Le tunnel de La Corniche, sur notre moteur depuis le 29/10/2026.
   { path: "/reserver-corniche", priority: 0.9, changeFreq: "daily" },
   { path: "/en/book-corniche", priority: 0.8, changeFreq: "daily" },
+  // Les prix des deux hôtels, lisibles sans JavaScript.
+  { path: "/disponibilites", priority: 0.8, changeFreq: "daily" },
   { path: "/group-packages", priority: 0.6, changeFreq: "monthly" },
   { path: "/journal", priority: 0.6, changeFreq: "weekly" },
   // Versions multilingues

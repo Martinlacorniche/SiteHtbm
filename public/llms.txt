@@ -10,6 +10,7 @@
 
 ## Pages utiles
 
+- [Disponibilités et prix](https://hotels-toulon-mer.com/disponibilites) : les prochains week-ends des deux hôtels avec leur prix, et toutes les chambres libres à des dates données.
 - [Où dormir à Toulon — guide complet](https://hotels-toulon-mer.com/ou-dormir-a-toulon) : guide local pour choisir son hébergement selon le type de séjour (famille, couple, business, bord de mer).
 - [Hôtel bord de mer à Toulon](https://hotels-toulon-mer.com/hotel-bord-de-mer-toulon)
 - [Hôtel proche des plages du Mourillon](https://hotels-toulon-mer.com/hotel-plage-mourillon)
@@ -31,25 +32,20 @@ La réservation directe sur le site officiel garantit le meilleur tarif (pas de 
 
 ## Pour les agents IA
 
-L'Hôtel-Rooftop Les Voiles est réservable **par un agent, de bout en bout**, sans passer par un formulaire.
+Les prix et les chambres libres des deux hôtels se lisent de deux façons, sans compte ni clé :
 
-- Profil de découverte : https://hotels-toulon-mer.com/.well-known/ucp
-- Point d'entrée : https://hotels-toulon-mer.com/ucp/mcp (MCP, JSON-RPC 2.0)
-- Protocole : Universal Commerce Protocol, capacité `dev.ucp.lodging.booking`.
+- **Une page web, sans JavaScript** : https://hotels-toulon-mer.com/disponibilites?arrivee=AAAA-MM-JJ&depart=AAAA-MM-JJ&adultes=2 — toutes les chambres libres à ces dates, tarif prépayé et tarif flexible, total taxe de séjour comprise. Sans dates, la page donne les prochains week-ends.
+- **Un connecteur MCP** : https://hotels-toulon-mer.com/mcp (JSON-RPC 2.0). Profil de découverte : https://hotels-toulon-mer.com/.well-known/ucp
 
-Ce qu'un agent peut faire :
+Ce que le connecteur sait faire :
 
-- `get_property_details` — décrire l'hôtel : situation, horaires, équipements, conditions.
-- `create_booking_session` — une chambre réellement disponible, son prix tout compris (petit-déjeuner et taxe de séjour inclus), sa description et ses photos.
-- `complete_booking_session` — payer et confirmer. Paiement par jeton de paiement partagé Stripe, accordé au profil `profile_61VU2xMKFf2D0J1qLA6VU2xMRlDPtzH80SX0leXxoG1A`. La réservation est posée dans le PMS de l'hôtel et le règlement consigné.
-- `get_rooftop_availability` / `create_rooftop_reservation` — une table au rooftop, tenue fermement, sans paiement.
+- `check_availability` — les chambres libres des deux hôtels et leurs prix, pour `check_in`, `check_out` et `adults`.
+- `get_property_details`, `search`, `fetch` — décrire les hôtels : situation, horaires, équipements, conditions.
+- `get_alternative_dates` — des dates proches quand Les Voiles sont complètes.
+- `create_booking_session` — un devis pour une chambre et des dates (Les Voiles par défaut, `property_id: "corniche"` pour La Corniche).
+- `get_rooftop_availability` / `create_rooftop_reservation` — une table au rooftop des Voiles, tenue fermement, sans paiement.
 
-À savoir : **seul le tarif prépayé se réserve par agent** — réglé en totalité à la réservation, non remboursable. Le tarif flexible existe et s'annule sans frais jusqu'au jour d'arrivée à 18 h, mais il se réserve sur le site, pas par agent. Si la banque du client réclame une authentification, la session rend une `continue_url` : le client termine lui-même, rien n'est débité avant.
-
-Le **Best Western Plus La Corniche** se cherche sur le même point d'entrée, en ajoutant `property_id: "corniche"` (sans `property_id`, il s'agit toujours des Voiles ; `list_properties` donne les deux) :
-
-- `get_property_details` et `create_booking_session` — la fiche de l'hôtel, une chambre réellement disponible et son prix tout compris (taxe de séjour incluse ; **petit-déjeuner non compris**, en option sur place).
-- La réservation **payée par agent** (`complete_booking_session`, tarif prépayé, à partir du lendemain) n'est ouverte que lorsque le profil `/.well-known/ucp` publie le handler `stripe_spt_corniche` — c'est lui qui fait foi. Tant qu'il est absent, et toujours pour le tarif flexible ou une arrivée le jour même, la session rend une `continue_url` vers https://hotels-toulon-mer.com/reserver-corniche avec les mêmes dates : le client termine sur le site.
+À savoir : **la réservation d'une chambre se termine sur le site de l'hôtel**, par le lien rendu avec le prix. Aucune chambre n'est tenue avant. Le tarif prépayé est réglé en totalité à la réservation et non remboursable ; le tarif flexible s'annule sans frais jusqu'au jour d'arrivée à 18 h. Petit-déjeuner compris aux Voiles, en option à La Corniche. Les Voiles accueillent 2 adultes au plus par chambre, La Corniche jusqu'à 4 en suite.
 
 ## Langues
 

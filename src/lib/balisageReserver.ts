@@ -22,7 +22,9 @@
 /* À la bonne source : Mews, ou NWH → lessclic après la bascule des Voiles (`moteurVoilesServeur`). */
 import { disponibiliteVoiles } from './moteurVoilesServeur';
 import { supabaseServer } from './supabase-server';
-import { SITE_URL } from './site';
+import { REOUVERTURE_VOILES, SITE_URL } from './site';
+import { jourApres, jourParis } from './jourParis';
+import { taxeSejour } from './taxeSejour';
 
 /* L'hôtel dont cette page vend les nuits, côté base NWH. */
 const HOTEL_NWH = 'ded6e6fb-ff3c-4fa8-ad07-403ee316be53';
@@ -52,6 +54,8 @@ async function prixDuMiroir(jours: number): Promise<number | null> {
       .select('prix_ttc, prix_prepaye, releve_le')
       .eq('hotel_id', HOTEL_NWH)
       .gte('date', jour(0)).lte('date', jour(jours))
+      /* ⛔ Sans prépayé, `prix_ttc` est depuis lessclic le prix des OTA, plus cher que le direct : pas de prix d'ici. */
+      .not('prix_prepaye', 'is', null)
       .eq('ferme', false).gt('dispo', 0).not('prix_ttc', 'is', null)
       .order('prix_ttc', { ascending: true }).limit(1);
     if (error || !data?.length) return null;
@@ -82,14 +86,20 @@ export async function prixAPartirDe(
    * se comporte exactement comme avant : rien ne casse le jour du déploiement,
    * et rien ne change le jour où le cron démarre, sinon la justesse. */
   const duMiroir = await prixDuMiroir(jours);
-  if (duMiroir !== null) return Math.round(duMiroir);
+  /* Le balisage annonce un prix taxe de séjour comprise : on la compte. Taxe illisible : aucun prix. */
+  const taxe = await taxeSejour(HOTEL_NWH).catch(() => null);
+  if (taxe === null) return null;
+  if (duMiroir !== null) return Math.ceil(duMiroir + adultes * taxe);
 
-  const jour = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-  /* ⚠️ DEUX SONDAGES, PAS SOIXANTE. Une nuit par quinzaine suffit à trouver le
+  /* 🔑 HÔTEL FERMÉ : ON SONDE À PARTIR DE LA RÉOUVERTURE. L'hiver, les deux sondages tombaient dans la fermeture et la
+   * page qui vend le printemps ne disait plus aucun prix (constaté le 24/12/2026). */
+  const depuis = jourParis() < REOUVERTURE_VOILES ? REOUVERTURE_VOILES : jourParis();
+  const jour = (n: number) => jourApres(depuis, n);
+  /* ⚠️ QUATRE SONDAGES, PAS SOIXANTE. Une nuit toutes les trois semaines suffit à trouver le
    * creux : interroger chaque date ferait soixante appels pour un seul nombre,
    * à chaque régénération de la page. On regarde le début et le milieu de la
    * fenêtre — la basse saison se trouve toujours dans l'un des deux. */
-  const sondages = [1, Math.round(jours / 2)].map((d) => ({ arrivee: jour(d), depart: jour(d + 1) }));
+  const sondages = [1, Math.round(jours / 3), Math.round((2 * jours) / 3), jours].map((d) => ({ arrivee: jour(d), depart: jour(d + 1) }));
 
   let bas: number | null = null;
   for (const s of sondages) {
@@ -105,7 +115,7 @@ export async function prixAPartirDe(
          d'affichage : on continue, et s'il ne reste rien on ne publie pas de prix. */
     }
   }
-  return bas === null ? null : Math.round(bas);
+  return bas === null ? null : Math.ceil(bas + adultes * taxe);
 }
 
 /* L'identité de la maison, telle que schema.org la comprend. Les valeurs sont

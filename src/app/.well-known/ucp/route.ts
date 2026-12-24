@@ -15,6 +15,7 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/site';
 import { HANDLER, HANDLER_ID, PROPRIETE, UCP_CANAL, UCP_VERSION } from '@/lib/ucp/lodging';
+import { moteurVoilesServeur } from '@/lib/moteurVoilesServeur';
 import { HANDLER_ID_CORNICHE, handlerCorniche, profilCorniche, PROPRIETE_CORNICHE } from '@/lib/ucp/corniche';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,8 @@ export async function GET() {
    * posé — ou si NWH ne répond pas — on n'annonce rien : un agent qui frapperait un jeton vers un profil
    * que personne ne sait débiter échouerait au moment de payer, le pire moment. */
   const profil = await profilCorniche();
+  /* Même règle aux Voiles : la vente par jeton passait par Mews, que l'hôtel a quitté le 10/11/2026. */
+  const voilesPayables = (await moteurVoilesServeur()).mode === 'mews';
   return NextResponse.json({
     ucp: {
       version: UCP_VERSION,
@@ -39,7 +42,9 @@ export async function GET() {
             /* 🔑 DEUX HÔTELS SUR LE MÊME ENDPOINT. Sans `property_id`, c'est Les Voiles — comme avant. */
             properties: [
               { id: PROPRIETE.id, property_id: 'voiles', name: PROPRIETE.name, default: true,
-                payment_handler: HANDLER_ID },
+                ...(voilesPayables
+                  ? { payment_handler: HANDLER_ID }
+                  : { note: 'Prix et disponibilité par agent ; la réservation se termine sur le site (continue_url).' }) },
               { id: PROPRIETE_CORNICHE.id, property_id: 'corniche', name: PROPRIETE_CORNICHE.name, default: false,
                 ...(profil
                   ? { payment_handler: HANDLER_ID_CORNICHE }
@@ -87,7 +92,7 @@ export async function GET() {
             version: UCP_VERSION,
             transport: 'mcp',
             endpoint: `${SITE_URL}/ucp/mcp`,
-            tools: ['get_property_details', 'list_properties'],
+            tools: ['get_property_details', 'list_properties', 'check_availability'],
             note: 'La fiche de l’hôtel : situation, horaires, équipements, conditions. '
               + '`property_id: "corniche"` pour le Best Western Plus La Corniche.',
           },
@@ -110,7 +115,7 @@ export async function GET() {
        * publié la sienne au 28/09/2026 : on publie donc la nôtre, ici, où il
        * est prévu qu'on la cherche. */
       payment_handlers: {
-        [HANDLER_ID]: [HANDLER],
+        ...(voilesPayables ? { [HANDLER_ID]: [HANDLER] } : {}),
         ...(profil ? { [HANDLER_ID_CORNICHE]: [handlerCorniche(profil)] } : {}),
       },
     },

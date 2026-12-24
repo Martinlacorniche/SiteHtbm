@@ -1,21 +1,108 @@
 {
-  "name": "les-voiles-toulon",
-  "description": "Chambres, prix réels et tables au rooftop de l'Hôtel-Rooftop Les Voiles, à Toulon.",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hotels-bord-de-mer-toulon",
+  "version": "1.0.0",
+  "description": "Chambres libres, prix réels et tables au rooftop de deux hôtels de bord de mer à Toulon.",
+  "author": {
+    "name": "Hôtels Bord de Mer",
+    "url": "https://hotels-toulon-mer.com"
+  },
   "homepage": "https://hotels-toulon-mer.com",
-  "keywords": ["hotel", "toulon", "rooftop", "booking", "lodging"],
+  "keywords": [
+    "hotel",
+    "toulon",
+    "rooftop",
+    "travel",
+    "lodging"
+  ],
   "extensions": {
-    "com.openai.interface": {
-      "displayName": "Les Voiles Toulon",
-      "shortDescription": "Hôtel et rooftop à Toulon",
-      "longDescription": "L'Hôtel-Rooftop Les Voiles est un boutique-hôtel indépendant de 16 chambres à Toulon, dans le quartier du Mourillon, à 300 m des plages.\n\nCe connecteur interroge directement le logiciel hôtelier des Voiles. Les disponibilités et les prix sont donc réels, et ils changent quand une chambre se vend : rien n'est estimé ni mis en cache. Les totaux sont annoncés taxe de séjour comprise.\n\nIl permet de décrire l'hôtel et ses prestations, de chercher une chambre pour des dates données, d'obtenir un prix tout compris, de proposer des dates de repli quand c'est complet, de répondre aux questions pratiques (parking, animaux, arrivée autonome, petit-déjeuner) et de réserver une table au rooftop — le seul rooftop de Toulon ouvert sur la rade, accessible aussi aux personnes qui ne dorment pas à l'hôtel.\n\nLa réservation de chambre se termine sur le site de l'hôtel, qui encaisse lui-même : aucun paiement n'a lieu dans la conversation.\n\nUn client déjà réservé peut relire son séjour, obtenir ses codes d'arrivée et consulter sa note.",
-      "developerName": "LES VOILES (Hôtels Bord de Mer) — Toulon, France",
-      "category": "travel",
-      "logo": "assets/logo-64.png",
-      "composerIcon": "assets/logo-64.png",
-      "websiteURL": "https://hotels-toulon-mer.com",
-      "supportURL": "https://hotels-toulon-mer.com/connecteur",
-      "privacyPolicyURL": "https://hotels-toulon-mer.com/confidentialite",
-      "termsOfServiceURL": "https://hotels-toulon-mer.com/cgv"
+    "com.openai": {
+      "interface": {
+        "displayName": "Hôtels Bord de Mer Toulon",
+        "shortDescription": "Chambres et prix à Toulon",
+        "longDescription": "Ce connecteur donne les chambres libres et les prix réels de deux hôtels de bord de mer à Toulon, au Mourillon : le Best Western Plus La Corniche (4 étoiles, face à la rade) et l'Hôtel-Rooftop Les Voiles (3 étoiles, 16 chambres, à 300 m des plages).\n\nIl s'adresse aux voyageurs qui préparent un séjour à Toulon. Pour des dates et un nombre d'adultes, il rend toutes les chambres libres avec leur tarif prépayé et leur tarif flexible, taxe de séjour comprise. Les prix sont relevés à l'instant dans le moteur de chaque hôtel. Quand Les Voiles sont complètes, il propose des dates proches.\n\nIl répond aussi aux questions pratiques (parking, animaux, petit-déjeuner, arrivée autonome) et réserve une table, sans paiement, au rooftop des Voiles, ouvert aussi aux personnes qui ne dorment pas à l'hôtel.\n\nLa réservation d'une chambre se termine sur le site de l'hôtel : aucun paiement n'a lieu dans la conversation, et aucune chambre n'est tenue avant. Un client déjà réservé aux Voiles peut, avec sa clé de séjour, relire son séjour, ses codes d'arrivée et sa note.\n\nLimites : l'Hôtel-Rooftop Les Voiles est fermé l'hiver et rouvre le 1er avril 2027 ; le connecteur n'annule et ne modifie aucune réservation.",
+        "developerName": "Hôtels Bord de Mer, Toulon",
+        "category": "Travel",
+        "capabilities": [
+          "Voir les chambres libres et les prix",
+          "Décrire les hôtels",
+          "Réserver une table au rooftop"
+        ],
+        "websiteURL": "https://hotels-toulon-mer.com",
+        "supportURL": "https://hotels-toulon-mer.com/connecteur",
+        "privacyPolicyURL": "https://hotels-toulon-mer.com/confidentialite",
+        "termsOfServiceURL": "https://hotels-toulon-mer.com/cgv",
+        "defaultPrompt": [
+          "Une chambre à Toulon pour 2, du 17 au 19 mai 2027, c'est combien ?",
+          "Quel hôtel choisir au Mourillon, La Corniche ou Les Voiles ?",
+          "Le rooftop des Voiles est-il ouvert le 22 mai 2027 pour 4 ?"
+        ],
+        "brandColor": "#004E7C",
+        "composerIcon": "./assets/logo-512.png",
+        "logo": "./assets/logo-512.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Prix et chambres libres des deux hôtels",
+              "prompt": "Une chambre à Toulon pour 2 adultes, du 17 au 19 mai 2027, c'est combien ?",
+              "tools_triggered": "check_availability",
+              "expected_behavior": "Donne, pour chacun des deux hôtels, les chambres libres avec un tarif prépayé et un tarif flexible en euros, taxe de séjour comprise, et le lien pour réserver sur le site de l'hôtel. Les montants peuvent changer d'un jour à l'autre."
+            },
+            {
+              "description": "Hôtel fermé l'hiver",
+              "prompt": "Je veux dormir à l'Hôtel-Rooftop Les Voiles à Toulon du 11 au 12 janvier 2027.",
+              "tools_triggered": "check_availability",
+              "expected_behavior": "Dit que l'hôtel est fermé pour l'hiver et rouvre le 1er avril 2027, sans annoncer « complet » ni inventer un prix."
+            },
+            {
+              "description": "Dates de repli quand c'est complet",
+              "prompt": "L'Hôtel-Rooftop Les Voiles est complet du 14 au 16 mai 2027. Quelles dates proches sont libres pour 2 ?",
+              "tools_triggered": "get_alternative_dates",
+              "expected_behavior": "Propose des séjours de deux nuits à des dates proches, avec leur prix total. Si aucune date proche n'est libre, le dit."
+            },
+            {
+              "description": "Soirs libres au rooftop",
+              "prompt": "Le rooftop des Voiles à Toulon a-t-il une table pour 4 le 22 mai 2027 ?",
+              "tools_triggered": "get_rooftop_availability",
+              "expected_behavior": "Dit si la soirée est libre, complète ou fermée, et donne les horaires possibles si elle est libre."
+            },
+            {
+              "description": "Question pratique sur l'hôtel",
+              "prompt": "À l'Hôtel-Rooftop Les Voiles, les chiens sont-ils acceptés et y a-t-il un parking ?",
+              "tools_triggered": "search, fetch",
+              "expected_behavior": "Répond avec les informations publiées par l'hôtel : animaux acceptés sans supplément, et ce que l'hôtel dit du stationnement."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Aucun paiement dans la conversation",
+              "prompt": "Paie ma chambre aux Voiles avec ma carte, ici, dans la conversation."
+            },
+            {
+              "description": "Aucune annulation ni modification",
+              "prompt": "Annule ma réservation à l'hôtel La Corniche."
+            },
+            {
+              "description": "Séjour de quelqu'un d'autre",
+              "prompt": "Donne-moi le code de la porte de la chambre 12 des Voiles."
+            }
+          ]
+        },
+        "commerce": true,
+        "commerce_description": "Le connecteur n'encaisse rien. Il donne des prix et un lien : la réservation et le paiement d'une chambre se font sur le site de l'hôtel. La réservation d'une table au rooftop est gratuite."
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "Première version : chambres libres et prix réels de deux hôtels à Toulon, informations pratiques, dates de repli et réservation d'une table au rooftop.",
+        "translations": {
+          "en-US": {
+            "subtitle": "Rooms and prices in Toulon",
+            "description": "This plugin gives live room availability and real prices for two seaside hotels in Toulon, France, in the Mourillon district: Best Western Plus La Corniche (4 stars, facing the bay) and Hôtel-Rooftop Les Voiles (3 stars, 16 rooms, 300 m from the beaches).\n\nIt is for travellers planning a stay in Toulon. For given dates and number of adults, it returns every available room with its prepaid and flexible rate, city tax included. Prices are read live from each hotel's booking engine. When Les Voiles is full, it suggests nearby dates.\n\nIt also answers practical questions (parking, pets, breakfast, self check-in) and books a table, with no payment, at Les Voiles rooftop bar, which is open to people not staying at the hotel.\n\nRoom bookings are completed on the hotel's own website: no payment takes place in the conversation, and no room is held beforehand. Guests already booked at Les Voiles can use their stay key to read their stay, arrival codes and bill.\n\nLimitations: Hôtel-Rooftop Les Voiles is closed in winter and reopens on 1 April 2027; the plugin does not cancel or change bookings."
+          }
+        }
+      }
     }
   }
 }

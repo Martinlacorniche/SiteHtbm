@@ -17,7 +17,8 @@
 // les réservations ici, ce sera une décision séparée, avec ses garde-fous.
 
 import { NextResponse } from 'next/server';
-import { SITE_URL as SITE } from '@/lib/site';
+import { ETABLISSEMENTS, REOUVERTURE_VOILES, SITE_URL as SITE, type Hotel } from '@/lib/site';
+import { disponibilites, verifierSejour, PERSONNES_MAX, type Disponibilites, type Montant } from '@/lib/disponibilites';
 import {
   creerSession, lireSession, majSession, completerSession, finaliserSiPaye,
   ErreurUcp, ErreurPaiement, UCP_VERSION, PROPRIETE,
@@ -62,6 +63,27 @@ function proprieteDe(...valeurs: unknown[]): Maison {
   return 'voiles';
 }
 
+/** Les chambres libres, telles qu'un agent les lit. ⚠️ EN EUROS, et le nom du champ le dit : ailleurs, le protocole UCP
+ *  compte en centimes, et un prix cent fois trop haut répété à un client ne se rattrape pas. */
+const ETATS = { libre: 'available', complet: 'sold_out', ferme: 'closed', trop: 'too_many_guests', muet: 'no_answer' } as const;
+const pourAgent = (d: Disponibilites) => {
+  const e = ETABLISSEMENTS.find((x) => x.hotel === d.hotel)!;
+  const prix = (m: Montant | null) => (m ? { total_eur: m.total, per_night_eur: m.parNuit } : null);
+  return {
+    property_id: d.hotel, name: e.nom, star_rating: e.etoiles, phone: e.telephone,
+    status: ETATS[d.etat], nights: d.nuits,
+    ...(d.rouvre ? { reopens_on: d.rouvre } : {}),
+    ...(d.etat === 'trop' ? { max_guests_per_room: PERSONNES_MAX[d.hotel] } : {}),
+    ...(d.etat === 'muet' ? { note: 'Le moteur n’a pas répondu : l’hôtel n’est pas forcément complet. Vérifier par le lien.' } : {}),
+    breakfast_included: d.hotel === 'voiles',
+    rooms: d.chambres.map((c) => ({
+      room: c.nom, ...(c.description ? { description: c.description } : {}), ...(c.surface ? { size_m2: c.surface } : {}),
+      guests: c.personnes, prepaid: prix(c.prepaye), flexible: prix(c.flexible),
+    })),
+    booking_url: d.lien,
+  };
+};
+
 /** Le champ `property_id`, tel que les outils l'annoncent. */
 const CHAMP_PROPRIETE = {
   type: 'string',
@@ -94,6 +116,28 @@ const ko = (id: unknown, code: number, message: string) =>
 /** Les outils tels que l'agent les découvre. Les descriptions sont lues par une
  *  machine : elles disent ce que l'outil FAIT, pas ce qu'il est. */
 const OUTILS = [
+  /* 🔑 LA QUESTION LA PLUS FRÉQUENTE N'AVAIT PAS SON OUTIL (24/12/2026) : « une chambre du 12 au 14, c'est combien ? »
+   * passait par une session de réservation, donc par une ÉCRITURE que certains assistants font confirmer au client, et
+   * qui ne rendait qu'une chambre. Celui-ci lit, ne laisse rien derrière lui, et rend tout ce qui est libre. */
+  {
+    name: 'check_availability',
+    description:
+      'Les chambres libres et leurs prix réels pour des dates données, à l’Hôtel-Rooftop Les Voiles et au '
+      + 'Best Western Plus La Corniche (Toulon, Mourillon). Lecture seule : rien n’est réservé ni tenu. '
+      + 'Pour chaque chambre : le tarif prépayé (non remboursable) et le tarif flexible (annulable), en euros, taxe de '
+      + 'séjour comprise. Rend aussi le lien de réservation de chaque hôtel sur les mêmes dates, et distingue '
+      + '« complet », « fermé » et « pas de réponse ».',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        check_in: { type: 'string', description: 'Date d’arrivée, AAAA-MM-JJ.' },
+        check_out: { type: 'string', description: 'Date de départ, AAAA-MM-JJ.' },
+        adults: { type: 'integer', description: 'Nombre d’adultes dans la chambre, 1 à 4. 2 par défaut (2 au plus aux Voiles).' },
+        property_id: { type: 'string', description: '« voiles » ou « corniche ». Absent = les deux hôtels.' },
+      },
+      required: ['check_in', 'check_out'],
+    },
+  },
   {
     name: 'create_booking_session',
     description:
@@ -102,8 +146,8 @@ const OUTILS = [
       + 'pour des dates et une occupation données. Le plus simple : `check_in`, `check_out` '
       + '(AAAA-MM-JJ) et `adults`. La forme UCP `booking.stays[]` est acceptée aussi. Rend la chambre et le tarif réellement '
       + 'disponibles, le prix total en centimes d’euro, et une URL pour finaliser. '
-      + 'Seuls les tarifs PRÉPAYÉS se réservent par agent : le séjour est réglé en totalité '
-      + 'à la réservation, et n’est pas remboursable. '
+      + 'La chambre rendue est la moins chère au tarif PRÉPAYÉ, réglé en totalité à la réservation et non remboursable. '
+      + 'Aux Voiles, la réservation se termine sur le site de l’hôtel (`continue_url`). '
       + 'Rend une erreur claire si l’hôtel est complet ou fermé sur la période.',
     inputSchema: {
       type: 'object',
@@ -157,7 +201,8 @@ const OUTILS = [
           required: ['stays'],
         },
       },
-      required: ['booking'],
+      /* ⚠️ RIEN D'OBLIGATOIRE ICI : exiger `booking` interdisait la forme courte, pourtant annoncée comme la plus
+       * simple. Sans dates, l'outil répond en nommant les champs attendus. */
     },
   },
   {
@@ -437,8 +482,12 @@ const ANNOTATIONS: Record<string, {
   title: string; readOnlyHint: boolean; destructiveHint: boolean;
   idempotentHint?: boolean; openWorldHint: boolean;
 }> = {
+  check_availability: {
+    title: 'Voir les chambres libres et les prix',
+    readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true,
+  },
   create_booking_session: {
-    title: 'Chercher une chambre et son prix',
+    title: 'Préparer une réservation',
     /* 🔴 `readOnlyHint: false`, ET CE N'EST PAS UN DÉTAIL DE FORME.
      *
      * Rien n'est tenu ni vendu — c'est vrai — mais `creerSession` ÉCRIT une
@@ -609,12 +658,15 @@ async function traiterInterne(req: Request, sansPaiement = false) {
             + '· Les prix affichés sur le site public sont des « à partir de » indicatifs. '
             + 'Ne jamais les citer à côté d’un prix rendu par un outil : seul l’outil fait foi '
             + 'pour des dates données.\n'
+            + '· Pour une question de prix ou de disponibilité, `check_availability` suffit : il lit les deux '
+            + 'hôtels d’un coup. `create_booking_session` sert à préparer une réservation.\n'
             + '· Si les dates demandées sont complètes, appeler `get_alternative_dates` avant '
             + 'de renoncer : l’hôtel a souvent de la place à quelques jours près.\n'
             + '· Les questions sur la maison se répondent par `get_property_details` ou '
             + '`search`, pas de mémoire.\n'
-            + '· Seul le tarif prépayé se réserve par agent : réglé en totalité, non '
-            + 'remboursable, dates non modifiables. Le dire avant de faire payer.\n'
+            + '· Aux Voiles, la réservation se termine sur le site de l’hôtel : donner le lien rendu. Rien n’est tenu '
+            + 'avant. Le tarif prépayé est réglé en totalité, non remboursable, dates non modifiables ; le tarif '
+            + 'flexible s’annule sans frais jusqu’au jour d’arrivée à 18 h. Dire lequel on cite.\n'
             /* 🔑 LA SECONDE MAISON, DITE ICI UNE FOIS. Sans propriété, tout
                reste aux Voiles : c'est ce que les agents d'hier attendent. */
             + '· Ce serveur vend aussi le Best Western Plus La Corniche (Toulon, face à la mer) : '
@@ -676,6 +728,24 @@ async function traiterInterne(req: Request, sansPaiement = false) {
              pour qu'il en rouvre une plutôt que d'insister sur un identifiant mort. */
           if (!s) return ko(corps.id, -32004, 'Session inconnue ou expirée — ouvrez-en une nouvelle.');
           return ok(corps.id, contenu(s.booking));
+        }
+
+        if (nom === 'check_availability') {
+          const lu = verifierSejour(args.check_in ?? args.start_date, args.check_out ?? args.end_date, args.adults);
+          if ('refus' in lu) return ko(corps.id, -32602, `${lu.refus} Champs : \`check_in\`, \`check_out\`, \`adults\`.`);
+          const une = args.property_id ?? args.property;
+          const maisons: Hotel[] = une ? [proprieteDe(args.property_id, args.property)] : ['corniche', 'voiles'];
+          const vues = await Promise.all(maisons.map((h) => disponibilites(h, lu.sejour)));
+          return ok(corps.id, contenu({
+            requested: { check_in: lu.sejour.arrivee, check_out: lu.sejour.depart, adults: lu.sejour.adultes },
+            currency: 'EUR',
+            properties: vues.map(pourAgent),
+            notes: [
+              'Totaux pour tout le séjour, taxe de séjour comprise. Prix relevés à l’instant : aucune chambre n’est tenue.',
+              'Prépayé : réglé en totalité à la réservation, non remboursable. Flexible : annulable sans frais jusqu’au '
+                + 'jour d’arrivée à 18 h (heure de Paris), carte en garantie.',
+            ],
+          }));
         }
 
         if (nom === 'create_booking_session') {
@@ -765,10 +835,10 @@ async function traiterInterne(req: Request, sansPaiement = false) {
                 + '`create_booking_session` sur d’autres dates, ou ' + SITE + '/reserver-corniche.',
             }));
           }
-          const liste = await alternatives({
-            arrivee: String(args.start_date ?? ''), depart: String(args.end_date ?? ''),
-            adultes: Number(args.adults ?? 2),
-          });
+          /* ⚠️ UNE DATE MANQUANTE N'EST PAS UNE PANNE. Sans ce contrôle, l'agent lisait « le moteur n'a pas répondu ». */
+          const lu = verifierSejour(args.start_date ?? args.check_in, args.end_date ?? args.check_out, args.adults);
+          if ('refus' in lu) return ko(corps.id, -32602, `${lu.refus} Champs : \`start_date\`, \`end_date\`, \`adults\`.`);
+          const liste = await alternatives(lu.sejour);
           return ok(corps.id, contenu({
             requested: { start_date: args.start_date, end_date: args.end_date },
             alternatives: liste.map((a) => ({
@@ -781,7 +851,9 @@ async function traiterInterne(req: Request, sansPaiement = false) {
               /* ⚠️ RIEN N'EST UNE RÉPONSE, PAS UNE PANNE. L'hôtel se loue aussi
                  en entier sur une partie de l'année : le dire évite qu'un agent
                  conclue à une erreur de notre part. */
-              : { note: 'Aucune date proche disponible. L’hôtel se loue également en entier '
+              : { note: (lu.sejour.arrivee < REOUVERTURE_VOILES
+                  ? `L’hôtel est fermé pour l’hiver et rouvre le ${REOUVERTURE_VOILES}. ` : '')
+                  + 'Aucune date proche disponible. L’hôtel se loue également en entier '
                   + '(villa) sur certaines périodes — voir ' + SITE + '/villa-les-voiles-toulon.' }),
           }));
         }
@@ -797,12 +869,13 @@ async function traiterInterne(req: Request, sansPaiement = false) {
           const profil = await profilCorniche();
           return ok(corps.id, contenu({
             properties: [
-              { ...PROPRIETE, property_id: 'voiles', default: true, agent_payment: true,
-                tools: ['create_booking_session', 'complete_booking_session', 'get_property_details',
+              { ...PROPRIETE, property_id: 'voiles', default: true, agent_payment: false,
+                note: 'Prix et disponibilité par agent ; la réservation se termine sur le site (`continue_url`).',
+                tools: ['check_availability', 'create_booking_session', 'get_property_details',
                   'get_alternative_dates', 'get_rooftop_availability', 'create_rooftop_reservation',
                   'get_stay', 'get_check_in', 'get_folio', 'pay_folio'] },
               { ...PROPRIETE_CORNICHE, property_id: 'corniche', default: false, agent_payment: !!profil,
-                tools: ['create_booking_session', ...(profil ? ['complete_booking_session'] : []), 'get_property_details'],
+                tools: ['check_availability', 'create_booking_session', ...(profil ? ['complete_booking_session'] : []), 'get_property_details'],
                 note: profil
                   ? 'Tarif prépayé (à partir du lendemain) réservable et payable par agent ; petit-déjeuner non compris.'
                   : 'Prix et disponibilité par agent ; la réservation se termine sur le site (`continue_url`).' },
@@ -955,6 +1028,9 @@ async function traiterInterne(req: Request, sansPaiement = false) {
         }
 
         if (nom === 'get_rooftop_availability') {
+          if (![args.start_date, args.end_date].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d ?? '')))) {
+            return ko(corps.id, -32602, 'Donnez `start_date` et `end_date` au format AAAA-MM-JJ.');
+          }
           const liste = await soirs({
             du: String(args.start_date ?? ''), au: String(args.end_date ?? ''),
             couverts: Number(args.party_size ?? 2),
