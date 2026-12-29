@@ -39,10 +39,6 @@ const PARKING: LigneAutour = {
   titre: { fr: "Parking", en: "Parking" },
   valeur: { fr: "Gratuit dans la rue, ou parking des plages à 100 m", en: "Free on the street, or beach car park 100 m away" },
 };
-const PARKING_VILLA: LigneAutour = {
-  ...PARKING,
-  valeur: { fr: "2 places privées, puis gratuit dans la rue ou parking des plages à 100 m", en: "2 private spaces, then free on the street or beach car park 100 m away" },
-};
 const BUS: LigneAutour = {
   cle: "bus", icone: Bus, lien: "https://www.reseaumistral.com",
   titre: { fr: "Bus ligne 3", en: "Bus line 3" },
@@ -55,6 +51,5 @@ const TAXI: LigneAutour = {
 };
 
 export const AUTOUR_VOILES = [PLAGE, MANGER, PARKING, BUS, TAXI];
-export const AUTOUR_VILLA = [PLAGE, MANGER, PARKING_VILLA, BUS, TAXI];
 /** La plage a déjà sa carte (et sa page) à La Corniche. */
 export const AUTOUR_CORNICHE = [MANGER, PARKING, BUS, TAXI];

@@ -9,7 +9,7 @@
 
 import React from "react";
 import { ETABLISSEMENTS, lienReservation } from "@/lib/site";
-import { AUTOUR_VILLA, AUTOUR_VOILES } from "@/components/portail/autour";
+import { AUTOUR_VOILES } from "@/components/portail/autour";
 import {
   Portail, Row, TuileLibre,
   type DbTile, type Essentiel, type Lang, type TileConfig, type TextesPortail,
@@ -245,7 +245,7 @@ export default function PortailVoiles({ villa }: { villa: boolean }) {
   };
   if (villa) return (
     <Portail {...commun} hrefs={{}} accroche={accrocheVilla} contenu={contenuVilla} essentiel={ESSENTIEL_VILLA}
-      garder={["rooftop", "regles"]} autour={AUTOUR_VILLA}
+      garder={["rooftop", "regles"]} autour={AUTOUR_VOILES}
       accueil={{ fr: VILLA.fr.accueil, en: VILLA.en.accueil }} concept={{ fr: VILLA.fr.concept, en: VILLA.en.concept }} />
   );
   return (
