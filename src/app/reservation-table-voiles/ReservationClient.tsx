@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Minus, Plus, Check, Phone, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowRight, Minus, Plus, Check, Phone, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 
@@ -225,125 +225,138 @@ export default function ReservationClient() {
   };
 
   return (
-    <main className="relative isolate min-h-screen text-slate-900">
-      <div aria-hidden className="fixed inset-0 -z-10 bg-cover bg-center"
-        style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.18)), url('/images/pagewifi.jpg')" }} />
-
-      <header className="mx-auto max-w-xl px-4 pb-7 pt-8 text-center">
-        <Link href="/" aria-label="Hôtels Toulon Bord de Mer" className="inline-flex">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/cigale-or-512.png" alt="Hôtels Toulon Bord de Mer" className="h-11 w-auto" />
-        </Link>
-        <p className="mt-3 text-[17px] font-semibold text-slate-700">Rooftop Les Voiles</p>
-        <h1 className="mt-1 text-[40px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">Réserver une table</h1>
+    <main className="min-h-screen bg-[var(--sand)] text-slate-800">
+      {/* ---------- HERO (réutilisé) ---------- */}
+      <header className="relative overflow-hidden bg-navy-deep text-white">
+        <div className="absolute inset-0 opacity-60 slow-zoom"
+          style={{ backgroundImage: "url('/images/package-rooftop.jpg')", backgroundSize: "cover", backgroundPosition: "center 72%" }} />
+        <div className="absolute inset-0 bg-gradient-to-b from-navy-deep/70 via-navy-deep/40 to-navy-deep/80" />
+        <div className="relative mx-auto max-w-2xl px-4 pt-5 pb-8 text-center">
+          <Link href="/" aria-label="Hôtels Toulon Bord de Mer" className="flex justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/cigale-or-512.png" alt="Hôtels Toulon Bord de Mer" className="h-10 w-auto drop-shadow transition-opacity hover:opacity-80" />
+          </Link>
+          <p className="mt-3 text-[11px] uppercase tracking-[0.28em] text-gold">Rooftop · Les Voiles</p>
+          <h1 className="mt-2 font-serif text-3xl md:text-4xl font-semibold drop-shadow">Réserver une table</h1>
+          <p className="mx-auto mt-2 max-w-md text-sm md:text-base text-white/80">
+            Choisissez un jour où il reste de la place, et c’est réservé. Vraiment.
+          </p>
+        </div>
       </header>
 
-      <div className="mx-auto max-w-xl px-3 pb-16 sm:px-4">
+      <div className="mx-auto max-w-2xl px-4 py-8">
         {refused ? (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`${VERRE} px-6 py-10 text-center`}>
-            <h2 className="text-[28px] font-bold leading-tight tracking-[-0.025em]">On préfère vous parler de vive voix</h2>
-            <p className="mx-auto mt-3 max-w-sm text-[17px] leading-relaxed text-slate-700">
-              La réservation en ligne n’est pas disponible pour cette demande. Un petit coup de fil et on s’occupe de vous.
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card-luxe text-center py-12">
+            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+              <Phone size={24} />
+            </span>
+            <h2 className="font-serif text-2xl text-slate-900">On préfère vous parler de vive voix</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">
+              La réservation en ligne n’est pas disponible pour cette demande. Un petit coup de fil et on s’occupe de vous&nbsp;:
             </p>
-            <a href={`tel:${VOILES_PHONE.replace(/\s/g, "")}`} className={`${BOUTON} mt-7`}>
-              <Phone size={19} /> {VOILES_PHONE}
+            <a href={`tel:${VOILES_PHONE.replace(/\s/g, "")}`} className="btn btn-or mt-6 px-7 py-3 shadow-lg">
+              <Phone size={17} /> {VOILES_PHONE}
             </a>
           </motion.div>
         ) : sent ? (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-            className="relative isolate overflow-hidden rounded-[28px] bg-[#8fe3b8] px-6 pb-7 pt-10 text-center">
-            <Bulles />
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white">
-              <Check size={30} strokeWidth={3} />
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card-luxe text-center py-12">
+            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <Check size={26} />
             </span>
-            <h2 className="mt-5 text-[34px] font-bold leading-tight tracking-[-0.03em]">Table réservée&nbsp;!</h2>
-            <p className="mt-3 text-[20px] font-semibold first-letter:uppercase">{selectedDate ? prettyDate(selectedDate) : ""}</p>
-            <p className="mt-1 text-[17px]">
-              {heure}, {pax} personne{pax > 1 ? "s" : ""}{bookedTable ? `, table ${bookedTable}` : ""}
+            <h2 className="font-serif text-2xl text-slate-900">Table réservée&nbsp;!</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">
+              {bookedTable ? <>La table <span className="font-semibold text-slate-700">{bookedTable}</span> vous attend </> : "Votre table vous attend "}
+              le <span className="font-semibold text-slate-700">{selectedDate ? prettyDate(selectedDate) : ""}</span> à {heure}, pour {pax} personne{pax > 1 ? "s" : ""}. À très vite sur le rooftop&nbsp;!
             </p>
-            <Link href="/rooftop-les-voiles" className={`${BOUTON} mt-8`}>Revoir la carte</Link>
+            <Link href="/rooftop-les-voiles" className="btn btn-or mt-6 px-7 py-3 shadow-lg">Revoir la carte</Link>
           </motion.div>
         ) : selectedDate ? (
           /* ---------- ÉTAPE 3 : CONTACT ---------- */
-          <div className="space-y-3">
+          <div className="space-y-5">
             <button onClick={() => { setSelectedDate(null); setError(null); }}
-              className="relative isolate flex w-full items-center justify-between gap-4 overflow-hidden rounded-[28px] bg-[#ffb58f] p-6 text-left transition active:scale-[.98]">
-              <Bulles />
-              <span>
-                <span className="block text-[24px] font-bold leading-tight tracking-[-0.025em] first-letter:uppercase">{prettyDate(selectedDate)}</span>
-                <span className="mt-1 block text-[17px]">{pax} personne{pax > 1 ? "s" : ""}</span>
-              </span>
-              <span className="shrink-0 rounded-full bg-white px-4 py-2.5 text-[15px] font-semibold">Modifier</span>
+              className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 transition">
+              <ChevronLeft size={16} /> Changer de date
             </button>
+            <div className="card-luxe space-y-5">
+              <div className="rounded-xl bg-gold/10 px-4 py-3 text-center">
+                <p className="font-serif text-lg text-slate-900 capitalize">{prettyDate(selectedDate)}</p>
+                <p className="text-[12px] text-slate-500">{pax} personne{pax > 1 ? "s" : ""}</p>
+              </div>
 
-            <div className={`${VERRE} space-y-6 p-5 sm:p-7`}>
-              <fieldset>
-                <legend className="mb-2.5 text-[17px] font-semibold">À quelle heure ?</legend>
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                  {creneauxDuJour.map(s => (
-                    <button key={s} type="button" aria-pressed={heure === s} onClick={() => setHeure(s)}
-                      className={`h-12 rounded-2xl text-[16px] font-semibold tabular-nums transition active:scale-95 ${heure === s ? "bg-[#004e7c] text-white" : "bg-[#cdbcff] text-slate-900"}`}>{s}</button>
-                  ))}
-                </div>
-                <p className="mt-2.5 text-[15px] text-slate-600">Service jusqu’à 22h</p>
-              </fieldset>
-
-              <Field label="Votre nom">
-                <input type="text" required autoComplete="name" value={nom} onChange={e => setNom(e.target.value)} className={inputCls} />
+              <Field label="À quelle heure ?">
+                <select value={heure} onChange={e => setHeure(e.target.value)} className={inputCls}>
+                  {creneauxDuJour.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-400">Service de 17h à 22h · dernière arrivée 21h30.</p>
               </Field>
-              <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
+
+              <Field label="Votre p'tit nom">
+                <input type="text" required value={nom} onChange={e => setNom(e.target.value)}
+                  placeholder="Nom (et prénom)" className={inputCls} />
+              </Field>
+              <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="Téléphone">
-                  <input type="tel" autoComplete="tel" value={telephone} onChange={e => setTelephone(e.target.value)} className={inputCls} />
+                  <input type="tel" value={telephone} onChange={e => setTelephone(e.target.value)} placeholder="06 …" className={inputCls} />
                 </Field>
                 <Field label="Email">
-                  <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} />
+                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@email.com" className={inputCls} />
                 </Field>
               </div>
               <Field label="Un petit mot ? (facultatif)">
                 <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3}
-                  placeholder="Un anniversaire, une allergie…" className={`${inputCls} resize-none py-3.5`} />
+                  placeholder="Occasion spéciale, spécificité alimentaire, coin préféré…" className={`${inputCls} resize-none`} />
               </Field>
 
-              {error && <p role="alert" className="text-[16px] font-medium text-red-700">{error}</p>}
+              {error && <p className="text-sm text-red-500">{error}</p>}
 
-              <button onClick={book} disabled={!nom.trim() || sending} className={BOUTON}>
-                {sending && <Loader2 size={19} className="animate-spin" />}
+              <button onClick={book} disabled={!nom.trim() || sending}
+                className="btn btn-or w-full px-7 py-3 shadow-lg">
+                {sending ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                 {sending ? "Réservation…" : "Réserver ma table"}
               </button>
             </div>
           </div>
         ) : (
           /* ---------- ÉTAPES 1 & 2 : COUVERTS + CALENDRIER ---------- */
-          <div className="space-y-3">
-            <div className="relative isolate flex items-center justify-between gap-4 overflow-hidden rounded-[28px] bg-[#ffb58f] p-5 sm:p-7">
-              <Bulles />
-              <p className="text-[22px] font-bold leading-tight tracking-[-0.025em] sm:text-[26px]">Combien de personnes&nbsp;?</p>
-              <div className="flex shrink-0 items-center gap-1">
-                <button type="button" aria-label="Une personne de moins" disabled={pax <= 1} onClick={() => setPax(c => Math.max(1, c - 1))} className={ROND}>
-                  <Minus size={20} strokeWidth={2.5} />
+          <div className="space-y-6">
+            <div className="card-luxe">
+              <p className="text-[12px] font-medium uppercase tracking-wider text-slate-500 mb-3">On sera combien&nbsp;?</p>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setPax(c => Math.max(1, c - 1))}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:border-gold transition">
+                  <Minus size={16} />
                 </button>
-                <span aria-live="polite" className="w-12 text-center text-[32px] font-bold tabular-nums tracking-[-0.03em]">{pax}</span>
-                <button type="button" aria-label="Une personne de plus" disabled={pax >= 12} onClick={() => setPax(c => Math.min(12, c + 1))} className={ROND}>
-                  <Plus size={20} strokeWidth={2.5} />
+                <span className="w-10 text-center font-serif text-2xl text-slate-900 tabular-nums">{pax}</span>
+                <button type="button" onClick={() => setPax(c => Math.min(12, c + 1))}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:border-gold transition">
+                  <Plus size={16} />
                 </button>
               </div>
             </div>
 
-            <div className={`${VERRE} p-4 sm:p-7`}>
-              <div className="mb-4 flex items-center justify-between">
-                <button aria-label="Mois précédent" onClick={goPrev} disabled={!canPrev} className={ROND}><ChevronLeft size={22} /></button>
-                <p className="inline-flex items-center gap-2 text-[22px] font-bold tracking-[-0.025em]">
-                  <span className="first-letter:uppercase">{monthLabel}</span>
-                  {loadingCal && <Loader2 size={17} className="animate-spin text-slate-500" />}
-                </p>
-                <button aria-label="Mois suivant" onClick={goNext} className={ROND}><ChevronRight size={22} /></button>
+            <div className="card-luxe">
+              {/* En-tête mois */}
+              <div className="flex items-center justify-between mb-4">
+                <button onClick={goPrev} disabled={!canPrev}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:border-gold disabled:opacity-30 disabled:cursor-not-allowed transition">
+                  <ChevronLeft size={18} />
+                </button>
+                <p className="font-serif text-lg text-slate-900 capitalize">{monthLabel}</p>
+                <button onClick={goNext}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:border-gold transition">
+                  <ChevronRight size={18} />
+                </button>
               </div>
 
-              <div className="mb-1 grid grid-cols-7 gap-1.5">
-                {WEEKDAYS.map(w => <div key={w} className="py-1 text-center text-[13px] font-semibold text-slate-600">{w}</div>)}
+              {/* Jours de la semaine */}
+              <div className="grid grid-cols-7 gap-1 mb-1">
+                {WEEKDAYS.map(w => (
+                  <div key={w} className="text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400 py-1">{w}</div>
+                ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
+              {/* Grille des jours */}
+              <div className="grid grid-cols-7 gap-1">
                 {Array.from({ length: firstWeekdayMon(viewY, viewM) }).map((_, i) => <div key={`b${i}`} />)}
                 {Array.from({ length: daysInMonth(viewY, viewM) }).map((_, i) => {
                   const d = i + 1;
@@ -359,15 +372,16 @@ export default function ReservationClient() {
                     <button
                       key={dateStr}
                       disabled={!isAvailable}
-                      aria-label={`${prettyDate(dateStr)}${isAvailable ? ", libre" : isComplet ? ", complet" : isFerme ? ", fermé" : ""}`}
                       onClick={() => { setSelectedDate(dateStr); setError(null); }}
                       className={[
-                        "flex aspect-square items-center justify-center rounded-2xl text-[17px] tabular-nums transition",
+                        "aspect-square rounded-xl flex flex-col items-center justify-center text-sm transition relative",
                         isAvailable
-                          ? "bg-[#8fe3b8] font-bold text-slate-900 hover:brightness-95 active:scale-95"
+                          ? "bg-emerald-50 text-emerald-700 font-semibold hover:bg-gold hover:text-navy-deep cursor-pointer ring-1 ring-emerald-100"
                           : isComplet
-                            ? "bg-[#e6e9ee] text-slate-500 line-through"
-                            : "text-slate-400",
+                            ? "bg-slate-50 text-slate-300 line-through cursor-not-allowed"
+                            : isFerme
+                              ? "text-slate-200 cursor-not-allowed"
+                              : "text-slate-300 cursor-not-allowed",
                       ].join(" ")}
                     >
                       {d}
@@ -376,35 +390,37 @@ export default function ReservationClient() {
                 })}
               </div>
 
-              {/* Fermé pour la saison : on annonce la réouverture, et on y emmène. */}
+              {/* Ferme pour la saison : on annonce la reouverture, et on y emmene. */}
               {moisFerme && !calErr && (
-                <button type="button"
-                  onClick={() => { const d = new Date(`${moisFerme.reprise}T00:00:00`); setViewY(d.getFullYear()); setViewM(d.getMonth()); }}
-                  className="mt-4 flex w-full items-center justify-between gap-3 rounded-[20px] bg-[#ffe066] px-5 py-4 text-left transition active:scale-[.98]">
-                  <span>
-                    <span className="block text-[17px] font-bold">Fermé tout le mois</span>
-                    <span className="block text-[16px]">Réouverture le {new Date(`${moisFerme.reprise}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</span>
-                  </span>
-                  <ChevronRight size={22} className="shrink-0" />
-                </button>
-              )}
-
-              {/* La disponibilité n'a pas répondu : on le dit, avec la sortie de secours. */}
-              {calErr && (
-                <p role="alert" className="mt-4 rounded-[20px] bg-[#ffe066] px-5 py-4 text-[16px] leading-relaxed">
-                  Le calendrier ne répond pas pour le moment. Appelez-nous au{" "}
-                  <a href={`tel:${VOILES_PHONE.replace(/\s/g, "")}`} className="font-bold underline">{VOILES_PHONE}</a>, on vous place.
+                <p className="mt-4 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2.5 text-center text-[13px] leading-relaxed text-slate-600">
+                  Le rooftop est ferme tout le mois. Reouverture le{" "}
+                  <button type="button"
+                    onClick={() => { const d = new Date(`${moisFerme.reprise}T00:00:00`); setViewY(d.getFullYear()); setViewM(d.getMonth()); }}
+                    className="font-semibold text-navy-deep underline underline-offset-2">
+                    {new Date(`${moisFerme.reprise}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+                  </button>.
                 </p>
               )}
 
-              {!moisFerme && !calErr && (
-                <div className="mt-5 flex items-center justify-center gap-6 text-[15px] font-medium text-slate-700">
-                  <span className="inline-flex items-center gap-2"><span className="h-4 w-4 rounded-md bg-[#8fe3b8]" /> Libre</span>
-                  <span className="inline-flex items-center gap-2"><span className="h-4 w-4 rounded-md bg-[#d5dae1]" /> Complet</span>
-                </div>
+              {/* La disponibilite n'a pas repondu : on le dit, avec la sortie de secours. */}
+              {calErr && (
+                <p className="mt-4 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-center text-xs leading-relaxed text-amber-800">
+                  Le calendrier ne répond pas pour le moment. Appelez-nous au{" "}
+                  <a href={`tel:${VOILES_PHONE.replace(/\s/g, "")}`} className="font-semibold underline">{VOILES_PHONE}</a>, on vous place.
+                </p>
               )}
 
-              {error && <p role="alert" className="mt-4 text-center text-[16px] font-medium text-red-700">{error}</p>}
+              {/* Légende */}
+              <div className="mt-4 flex items-center justify-center gap-4 text-[11px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-emerald-50 ring-1 ring-emerald-100" /> Libre</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-slate-100" /> {moisFerme ? "Ferme" : "Complet"}</span>
+                {loadingCal && <span className="inline-flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> …</span>}
+              </div>
+
+              {error && <p className="mt-3 text-center text-sm text-amber-600">{error}</p>}
+              <p className="mt-3 text-center text-[12px] text-slate-400 inline-flex items-center justify-center gap-1 w-full">
+                Choisissez un jour en vert <ArrowRight size={13} /> réservation immédiate
+              </p>
             </div>
           </div>
         )}
@@ -413,25 +429,13 @@ export default function ReservationClient() {
   );
 }
 
-const VERRE = "rounded-[28px] bg-white/85 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_20px_50px_rgba(0,20,50,.12)]";
-const BOUTON = "flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-full bg-[#004e7c] px-6 text-[17px] font-semibold text-white transition active:scale-[.97] disabled:opacity-45";
-const ROND = "flex h-12 w-12 items-center justify-center rounded-full bg-white text-slate-900 transition active:scale-90 disabled:opacity-40";
 const inputCls =
-  "w-full min-h-[54px] rounded-2xl border border-slate-300 bg-white px-4 text-[17px] text-slate-900 placeholder:text-slate-500 focus:border-[#004e7c] focus:outline-none focus:ring-2 focus:ring-[#004e7c]/25 transition";
-
-function Bulles() {
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <i className="absolute -bottom-14 right-20 h-32 w-32 rounded-full bg-white/35" />
-      <i className="absolute -right-8 -top-6 h-24 w-24 rounded-full bg-white/35" />
-    </span>
-  );
-}
+  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-gold focus:ring-1 focus:ring-gold/40 transition";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-[17px] font-semibold">{label}</span>
+    <label className="block space-y-1.5">
+      <span className="text-[12px] font-medium uppercase tracking-wider text-slate-500">{label}</span>
       {children}
     </label>
   );
