@@ -20,9 +20,6 @@ const NAVY = "var(--color-navy)";
 const GOLD = "var(--color-gold)";
 // Or lisible en texte sur fond clair (4.7:1). GOLD reste pour les aplats et bordures.
 const GOLD_INK = "var(--color-gold-ink)";
-// Mode 'plan' : une chambre dont le nom est posé passe au vert — la même teinte que
-// les séjours occupés du calendrier, pour qu'un occupé se lise pareil partout.
-const OCCUPE_INK = "#2f6b4f";
 // Une teinte par catégorie de chambre, attribuée dans l'ordre alphabétique des
 // libellés : stable d'un affichage à l'autre, et valable pour n'importe quel hôtel
 // (aucun mot-clé « mer » ou « single » en dur, qui tomberait en anglais ou à La
@@ -1006,7 +1003,6 @@ function PlanRoomCard({ room, free, planVisible, disabled, couleur, onClick }: {
   // place pas ses témoins dans une Single par mégarde (Martin, 31/08).
   const cat = typeDe(room, lang);
   const occupant = planVisible && room.occupant ? room.occupant : null;
-  const initiales = occupant?.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase();
   const ouverte = !pris && free && !disabled;
   return (
     <button type="button" onClick={onClick} disabled={disabled || (!pris && !free)}
@@ -1021,16 +1017,16 @@ function PlanRoomCard({ room, free, planVisible, disabled, couleur, onClick }: {
         <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600"><Users className="h-4 w-4" />{room.pax_max}</span>
       </span>
       {cat && <span className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug" style={{ color: pris ? "#475569" : "#1d1d1f" }}>{cat}</span>}
+      {/* Une chambre remplie reste cliquable : c'est par là qu'on corrige un nom ou libère la chambre (Martin, 31/08).
+          Le nom y tient toute la largeur, sans pastille ni « Modifier » : on doit lire qui dort là (Martin, 29/12). */}
       <span className="mt-auto flex w-full items-center gap-2 pt-3">
-        {(pris || ouverte) && <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
-          style={{ background: pris ? OCCUPE_INK : "#fff", color: pris ? "#fff" : "#1d1d1f" }}>
-          {pris ? initiales || <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.5} />}
+        {ouverte && <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#1d1d1f]">
+          <Plus className="h-4 w-4" strokeWidth={2.5} />
         </span>}
-        <span className="min-w-0">
-          <span className="block truncate text-[15px] font-semibold leading-tight text-slate-800">{pris ? occupant ?? t.booked : free ? t.planFree : t.notOffered}</span>
-          {/* Une chambre remplie reste cliquable : c'est par là qu'on corrige un nom ou libère la chambre (Martin, 31/08). */}
-          {pris && <span className="block text-[13px] font-medium" style={{ color: OCCUPE_INK }}>{t.edit}</span>}
+        <span className={pris ? "line-clamp-2 min-w-0 text-[17px] font-bold leading-tight tracking-[-0.01em] text-slate-900" : "block min-w-0 truncate text-[15px] font-semibold leading-tight text-slate-800"}>
+          {pris ? occupant ?? t.booked : free ? t.planFree : t.notOffered}
         </span>
+        {pris && <span className="sr-only">{t.edit}</span>}
       </span>
     </button>
   );
