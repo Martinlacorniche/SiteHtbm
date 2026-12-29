@@ -33,7 +33,7 @@ const OCCUPE_INK = "#2f6b4f";
 // hexadécimal, se confondaient (« confort et vue mer sont trop similaires »,
 // Martin 31/08). D'où quatre familles franchement séparées — bleu, ocre, prune,
 // terre — et surtout aucun VERT : il est pris par les chambres déjà remplies.
-const TEINTES_CATEGORIE = ["#0a63c9", "#9a5b00", "#7a3fb8", "#c2410c"];
+const TEINTES_CATEGORIE = ["#a9d6ff", "#ffb58f", "#cdbcff", "#ffe066", "#ffb9cd", "#8fe3b8"];
 /* Le verre posé sur la mer. Ce qui est DEDANS est opaque : deux verres l'un sur l'autre ne se lisent plus. */
 const VERRE = "rounded-[28px] bg-white/85 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_20px_50px_rgba(0,20,50,.12)]";
 const SEA_BG = "/images/pagewifi.jpg";
@@ -954,12 +954,12 @@ function RoomBubble({ room, index, couleur, selected, planVisible, disabled, fre
       // fond gris et cadenas, contre la couleur de sa catégorie et « + ».
       className="relative min-h-[112px] overflow-hidden rounded-[20px] p-4 text-left transition-shadow"
       style={{
-        background: complet ? "#e6e9ee" : !free ? "#f1f3f6" : `color-mix(in srgb, ${couleur} 15%, #fff)`,
+        background: complet ? "#e6e9ee" : !free ? "#f1f3f6" : couleur,
         boxShadow: selected ? `0 0 0 3px ${NAVY}` : "none",
         opacity: !complet && !free ? 0.6 : 1,
       }}>
       <span aria-hidden className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full"
-        style={{ background: selected ? NAVY : complet ? "#cbd2db" : free ? "#fff" : "transparent", color: selected ? "#fff" : complet ? "#475569" : couleur }}>
+        style={{ background: selected ? NAVY : complet ? "#cbd2db" : free ? "#fff" : "transparent", color: selected ? "#fff" : complet ? "#475569" : "#1d1d1f" }}>
         {selected ? <Check className="h-4 w-4" strokeWidth={3} /> : complet ? <Lock className="h-3.5 w-3.5" /> : free ? <Plus className="h-4 w-4" strokeWidth={2.5} /> : null}
       </span>
       <p className={`font-bold tracking-tight text-[22px] leading-none ${complet ? "text-slate-500" : "text-slate-900"}`}>{room.numero}</p>
@@ -977,13 +977,13 @@ function RoomBubble({ room, index, couleur, selected, planVisible, disabled, fre
           // Prise en partie : d'abord qui y dort et quelle nuit, puis la nuit qui reste.
           ? <>
               {(room.periodes || []).map((p, i) => (
-                <span key={i} className="block text-[13px] text-slate-700 truncate">
+                <span key={i} className="block text-[13px] text-slate-900 truncate">
                   {planVisible && p.occupant ? p.occupant : t.booked} · {nuitsDe(p.from, p.to)}
                 </span>
               ))}
-              <span className="block text-[13px] font-semibold mt-0.5" style={{ color: couleur }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
+              <span className="block text-[13px] font-semibold mt-0.5 text-slate-900">{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
             </>
-          : <span className="text-[15px] font-semibold" style={{ color: couleur }}>{selected ? t.selected : t.available}</span>}
+          : <span className="text-[15px] font-semibold text-slate-900">{selected ? t.selected : t.available}</span>}
       </div>
     </motion.button>
   );
@@ -1013,17 +1013,17 @@ function PlanRoomCard({ room, free, planVisible, disabled, couleur, onClick }: {
       className="flex w-full flex-col rounded-[20px] p-3.5 text-left transition duration-150 enabled:hover:brightness-[.97] enabled:active:scale-[.97] disabled:cursor-default sm:p-4"
       style={{
         // La catégorie TEINTE toute la carte : un filet au bord ne se voyait pas (« faut avoir de bons yeux là », Martin 31/08).
-        background: pris ? "#cdeedb" : !free ? "#f1f3f6" : `color-mix(in srgb, ${couleur} 15%, #fff)`,
+        background: pris ? "#e6e9ee" : !free ? "#f1f3f6" : couleur,
         opacity: !pris && !free ? 0.6 : 1,
       }}>
       <span className="flex w-full items-center justify-between gap-2">
         <span className="text-[26px] font-bold leading-none tracking-[-0.03em] text-slate-900">{room.numero}</span>
         <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600"><Users className="h-4 w-4" />{room.pax_max}</span>
       </span>
-      {cat && <span className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug" style={{ color: pris ? OCCUPE_INK : couleur }}>{cat}</span>}
+      {cat && <span className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug" style={{ color: pris ? "#475569" : "#1d1d1f" }}>{cat}</span>}
       <span className="mt-auto flex w-full items-center gap-2 pt-3">
         {(pris || ouverte) && <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
-          style={{ background: pris ? OCCUPE_INK : "#fff", color: pris ? "#fff" : couleur }}>
+          style={{ background: pris ? OCCUPE_INK : "#fff", color: pris ? "#fff" : "#1d1d1f" }}>
           {pris ? initiales || <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.5} />}
         </span>}
         <span className="min-w-0">
