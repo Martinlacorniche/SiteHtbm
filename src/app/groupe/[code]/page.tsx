@@ -12,7 +12,7 @@ import { estGerable } from "@/lib/groupeStatuts";
 
 // La langue traverse toute la page (une dizaine de composants) : un contexte évite
 // de faire descendre `t` de props en props jusqu'au moindre bouton.
-const LangCtx = createContext<{ lang: Lang; t: Dict }>({ lang: "fr", t: T.fr });
+const LangCtx = createContext<{ lang: Lang; t: Dict; setLang: (l: Lang) => void }>({ lang: "fr", t: T.fr, setLang: () => {} });
 const useT = () => useContext(LangCtx).t;
 const useLang = () => useContext(LangCtx).lang;
 
@@ -255,20 +255,21 @@ function GroupeInner() {
   const [lang, setLangState] = useState<Lang>("fr");
   useEffect(() => { setLangState(detectLang()); }, []);
   const setLang = useCallback((l: Lang) => { setLangState(l); rememberLang(l); }, []);
-  const value = useMemo(() => ({ lang, t: T[lang] }), [lang]);
+  const value = useMemo(() => ({ lang, t: T[lang], setLang }), [lang, setLang]);
   return (
     <LangCtx.Provider value={value}>
-      <LangSwitch lang={lang} onChange={setLang} />
+      <div className="absolute right-3 top-3 z-30"><LangSwitch /></div>
       {token ? <ManageView token={token} /> : <BookingView code={code} />}
     </LangCtx.Provider>
   );
 }
 
-// Sélecteur discret, en haut à droite et au-dessus de tout : il doit rester
-// atteignable depuis la fiche de réservation comme depuis le calendrier.
-function LangSwitch({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
+// Sélecteur discret : en haut de la page, et repris dans l'en-tête de la fiche de réservation pour y rester atteignable.
+// Fixé à l'écran, il passait par-dessus les chambres dès qu'on descendait.
+function LangSwitch() {
+  const { lang, setLang: onChange } = useContext(LangCtx);
   return (
-    <div className="fixed top-3 right-3 z-[60] flex items-center gap-0.5 rounded-full bg-white/80 px-1 py-1 backdrop-blur-xl">
+    <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/80 px-1 py-1 backdrop-blur-xl">
       {LANGS.map((l) => (
         <button
           key={l.code}
@@ -418,6 +419,11 @@ function BookingView({ code }: { code: string }) {
     return [...par.values()].sort((a, b) => b.ordre - a.ordre);
   }, [rooms]);
 
+  // La teinte d'une catégorie se compte sur TOUTES les chambres de l'hôtel : sinon elle changeait avec le filtre.
+  const teinteDe = (r: Room) => {
+    const noms = [...new Set(rooms.filter((x) => x.hotel === r.hotel).map((x) => typeDe(x, lang) || "—"))].sort((a, b) => catRank(a) - catRank(b) || a.localeCompare(b, "fr"));
+    return TEINTES_CATEGORIE[noms.indexOf(typeDe(r, lang) || "—") % TEINTES_CATEGORIE.length];
+  };
   // Un mariage peut tenir sur deux hôtels : on les nomme tous les deux.
   const nomsHotels = [...new Set(rooms.map((r) => r.hotel).filter(Boolean))].join(" · ");
 
@@ -519,7 +525,7 @@ function BookingView({ code }: { code: string }) {
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {cat.rooms.map((r, i) => (
-                    <RoomBubble key={r.id} room={r} index={i} selected={selected.has(r.id)} free={isFree(r)}
+                    <RoomBubble key={r.id} room={r} index={i} couleur={teinteDe(r)} selected={selected.has(r.id)} free={isFree(r)}
                       libres={r.taken && isFree(r) ? nuitsLibres(r, groupe.date_arrivee, groupe.date_depart) : undefined}
                       planVisible={groupe.plan_visible} disabled={groupe.closed && !r.taken} onClick={() => toggle(r)} />
                   ))}
@@ -923,8 +929,8 @@ function Hero({ groupe, hotel }: { groupe: GroupeMeta; hotel: string }) {
   );
 }
 
-function RoomBubble({ room, index, selected, planVisible, disabled, free, libres, onClick }: {
-  room: Room; index: number; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean;
+function RoomBubble({ room, index, couleur, selected, planVisible, disabled, free, libres, onClick }: {
+  room: Room; index: number; couleur: string; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean;
   // Chambre déjà prise certaines nuits seulement : LESQUELLES restent libres.
   libres?: string[]; onClick: () => void;
 }) {
@@ -945,15 +951,15 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, libres
       transition={{ delay: Math.min(index * 0.03, 0.3), type: "spring", stiffness: 380, damping: 30 }}
       whileTap={muted && !complet ? {} : { scale: 0.96 }}
       // Une chambre prise doit se voir SANS lire l'étiquette (Martin, 27/08 : « on cliquait au hasard ») :
-      // fond gris sans relief et cadenas, contre carte blanche en relief et « + ».
+      // fond gris et cadenas, contre la couleur de sa catégorie et « + ».
       className="relative min-h-[112px] overflow-hidden rounded-[20px] p-4 text-left transition-shadow"
       style={{
-        background: complet ? "#e6e9ee" : !free ? "#f1f3f6" : "#fff",
-        boxShadow: selected ? `0 0 0 3px ${NAVY}` : complet || !free ? "none" : "0 1px 2px rgba(0,20,50,.06), 0 6px 18px rgba(0,20,50,.07)",
+        background: complet ? "#e6e9ee" : !free ? "#f1f3f6" : `color-mix(in srgb, ${couleur} 15%, #fff)`,
+        boxShadow: selected ? `0 0 0 3px ${NAVY}` : "none",
         opacity: !complet && !free ? 0.6 : 1,
       }}>
       <span aria-hidden className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full"
-        style={{ background: selected ? NAVY : complet ? "#cbd2db" : free ? "#eaf1f8" : "transparent", color: selected ? "#fff" : complet ? "#475569" : NAVY }}>
+        style={{ background: selected ? NAVY : complet ? "#cbd2db" : free ? "#fff" : "transparent", color: selected ? "#fff" : complet ? "#475569" : couleur }}>
         {selected ? <Check className="h-4 w-4" strokeWidth={3} /> : complet ? <Lock className="h-3.5 w-3.5" /> : free ? <Plus className="h-4 w-4" strokeWidth={2.5} /> : null}
       </span>
       <p className={`font-bold tracking-tight text-[22px] leading-none ${complet ? "text-slate-500" : "text-slate-900"}`}>{room.numero}</p>
@@ -971,13 +977,13 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, libres
           // Prise en partie : d'abord qui y dort et quelle nuit, puis la nuit qui reste.
           ? <>
               {(room.periodes || []).map((p, i) => (
-                <span key={i} className="block text-[13px] text-slate-500 truncate">
+                <span key={i} className="block text-[13px] text-slate-700 truncate">
                   {planVisible && p.occupant ? p.occupant : t.booked} · {nuitsDe(p.from, p.to)}
                 </span>
               ))}
-              <span className="block text-[13px] font-medium mt-0.5" style={{ color: NAVY }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
+              <span className="block text-[13px] font-semibold mt-0.5" style={{ color: couleur }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
             </>
-          : <span className="text-[15px] font-semibold" style={{ color: NAVY }}>{selected ? t.selected : t.available}</span>}
+          : <span className="text-[15px] font-semibold" style={{ color: couleur }}>{selected ? t.selected : t.available}</span>}
       </div>
     </motion.button>
   );
@@ -1967,7 +1973,7 @@ function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle
         className="relative bg-white w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] shadow-2xl max-h-[92dvh] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
         <div className="sticky top-0 bg-white/95 backdrop-blur px-5 py-4 flex items-center justify-between gap-3 z-10">
           <div className="min-w-0"><h2 className="text-[24px] font-bold leading-tight tracking-[-0.025em] text-slate-900">{title}</h2><p className="text-[15px] text-slate-600">{subtitle}</p></div>
-          <button onClick={onClose} aria-label={t.close} className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center text-slate-600 hover:text-slate-900"><X className="w-5 h-5" /></button>
+          <div className="flex shrink-0 items-center gap-1"><LangSwitch /><button onClick={onClose} aria-label={t.close} className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center text-slate-600 hover:text-slate-900"><X className="w-5 h-5" /></button></div>
         </div>
         {children}
       </motion.div>
