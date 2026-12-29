@@ -1067,15 +1067,8 @@ function PlanCoupe({ paliers, planVisible, closed, isFree, onPick, onManage, cou
   return (
     <div className="mb-8">
       <div className={`${VERRE} px-3 py-5 sm:px-7 sm:py-7`}>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1">
+        <div className="mb-5 px-1">
           <p className="text-[22px] font-bold tracking-[-0.02em] text-slate-900">{t.planLeft.replace("{n}", String(counts.free)).replace("{total}", String(counts.all))}</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {categories.map((c, i) => (
-              <span key={c} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: TEINTES_CATEGORIE[i % TEINTES_CATEGORIE.length] }} />{c}
-              </span>
-            ))}
-          </div>
         </div>
         <div className="grid gap-4 sm:gap-3">
           {paliers.map((p) => (
