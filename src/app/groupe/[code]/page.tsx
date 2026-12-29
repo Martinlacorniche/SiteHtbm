@@ -1606,7 +1606,7 @@ function Confirmation({ code, refId, pin, groupe }: { code: string; refId: strin
         <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-left">
           <p className="text-[14px] text-slate-500 mb-2">{t.yourLink}</p>
           <div className="flex items-center gap-2">
-            <input readOnly value={link} className="flex-1 text-[14px] bg-white border border-slate-200 rounded-lg px-2 h-9 text-slate-600" />
+            <input readOnly value={link} className="min-w-0 flex-1 text-[14px] bg-white border border-slate-200 rounded-lg px-2 h-9 text-slate-600" />
             <button onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })} className="h-9 px-3 rounded-lg text-white text-[14px] font-medium" style={{ background: NAVY }}>{copied ? "Copié" : "Copier"}</button>
           </div>
         </div>
