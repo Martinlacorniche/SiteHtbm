@@ -5,7 +5,7 @@ import { useModale } from "@/hooks/useModale";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  BedDouble, Users, Check, Loader2, X, Calendar, Lock, Pencil, Trash2, KeyRound, ArrowLeft,
+  BedDouble, Users, Check, Loader2, X, Calendar, Lock, Pencil, Trash2, KeyRound, ArrowLeft, Plus,
 } from "lucide-react";
 import { LANGS, LOCALE, T, detectLang, rememberLang, type Dict, type Lang } from "./i18n";
 import { estGerable } from "@/lib/groupeStatuts";
@@ -22,7 +22,6 @@ const GOLD = "var(--color-gold)";
 const GOLD_INK = "var(--color-gold-ink)";
 // Mode 'plan' : une chambre dont le nom est posé passe au vert — la même teinte que
 // les séjours occupés du calendrier, pour qu'un occupé se lise pareil partout.
-const OCCUPE = "#5f9e7f";
 const OCCUPE_INK = "#2f6b4f";
 // Une teinte par catégorie de chambre, attribuée dans l'ordre alphabétique des
 // libellés : stable d'un affichage à l'autre, et valable pour n'importe quel hôtel
@@ -34,7 +33,9 @@ const OCCUPE_INK = "#2f6b4f";
 // hexadécimal, se confondaient (« confort et vue mer sont trop similaires »,
 // Martin 31/08). D'où quatre familles franchement séparées — bleu, ocre, prune,
 // terre — et surtout aucun VERT : il est pris par les chambres déjà remplies.
-const TEINTES_CATEGORIE = ["#004e7c", "#8C6F39", "#7d4a78", "#b0563f"];
+const TEINTES_CATEGORIE = ["#0a63c9", "#9a5b00", "#7a3fb8", "#c2410c"];
+/* Le verre posé sur la mer. Ce qui est DEDANS est opaque : deux verres l'un sur l'autre ne se lisent plus. */
+const VERRE = "rounded-[28px] bg-white/85 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_20px_50px_rgba(0,20,50,.12)]";
 const SEA_BG = "/images/pagewifi.jpg";
 
 // ---------- Types ----------
@@ -233,7 +234,7 @@ function SeaBg({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen relative">
       <div className="fixed inset-0 -z-10" style={{ backgroundImage: `url('${SEA_BG}')`, backgroundSize: "cover", backgroundPosition: "center" }} />
-      <div className="fixed inset-0 -z-10" style={{ background: "rgba(248,250,252,0.82)" }} />
+      <div className="fixed inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgba(248,250,252,.34), rgba(248,250,252,.58))" }} />
       {children}
     </div>
   );
@@ -267,7 +268,7 @@ function GroupeInner() {
 // atteignable depuis la fiche de réservation comme depuis le calendrier.
 function LangSwitch({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
   return (
-    <div className="fixed top-3 right-3 z-[60] flex items-center gap-0.5 rounded-full bg-white/85 backdrop-blur px-1 py-1 shadow-sm border border-slate-200">
+    <div className="fixed top-3 right-3 z-[60] flex items-center gap-0.5 rounded-full bg-white/80 px-1 py-1 backdrop-blur-xl">
       {LANGS.map((l) => (
         <button
           key={l.code}
@@ -278,7 +279,7 @@ function LangSwitch({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => voi
           className="h-7 px-2 rounded-full text-[11px] font-semibold uppercase tracking-wide transition"
           style={lang === l.code
             ? { background: NAVY, color: "#fff" }
-            : { color: "#94a3b8" }}
+            : { color: "#475569" }}
         >
           {l.code}
         </button>
@@ -417,6 +418,9 @@ function BookingView({ code }: { code: string }) {
     return [...par.values()].sort((a, b) => b.ordre - a.ordre);
   }, [rooms]);
 
+  // Un mariage peut tenir sur deux hôtels : on les nomme tous les deux.
+  const nomsHotels = [...new Set(rooms.map((r) => r.hotel).filter(Boolean))].join(" · ");
+
   if (loading) return <FullLoader />;
   if (error || !groupe) return <Centered title="Oups" text={error || t.noGroup} />;
   if (pay) return <PaymentScreen payments={pay} groupe={groupe} />;
@@ -470,9 +474,9 @@ function BookingView({ code }: { code: string }) {
 
   return (
     <main className="pb-28">
-      <Hero groupe={groupe} />
+      <Hero groupe={groupe} hotel={nomsHotels} />
 
-      <div className={`${isPlan ? "max-w-6xl" : "max-w-5xl"} mx-auto px-4 mt-6`}>
+      <div className="mx-auto mt-7 max-w-5xl px-3 sm:px-4">
         {groupe.closed && <Banner>{t.closed}</Banner>}
 
         {/* Mode 'pro' : chacun pose ses dates, puis choisit une chambre libre SUR CES NUITS. */}
@@ -495,24 +499,23 @@ function BookingView({ code }: { code: string }) {
             qui est libre et quand, les pastilles Toutes/Disponibles/Réservées n'ont plus
             de sens (une chambre est libre CERTAINES nuits). */}
         {!isPro && !(isPlan && paliers) && (<>
-        <div className="flex items-center justify-center gap-2 mb-5">
+        <div className="mx-auto mb-5 flex w-full max-w-md gap-1 rounded-2xl bg-white/75 p-1 shadow-[0_8px_24px_rgba(0,20,50,.10)] backdrop-blur-2xl">
           <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>{t.filterAll} <b>{counts.all}</b></FilterChip>
           <FilterChip active={filter === "free"} onClick={() => setFilter("free")}>{t.filterFree} <b>{counts.free}</b></FilterChip>
           <FilterChip active={filter === "taken"} onClick={() => setFilter("taken")}>{t.filterTaken} <b>{counts.taken}</b></FilterChip>
         </div>
 
         {sections.map((sec) => (
-          <div key={sec.hotel || "_"} className="mb-7">
+          <div key={sec.hotel || "_"} className={`${VERRE} mb-6 px-4 py-6 sm:px-7`}>
             {sec.hotel && <HotelHeader name={sec.hotel} />}
             {sec.cats.map((cat) => (
-              <div key={cat.name} className="mb-5">
-                <div className="flex items-baseline justify-between mb-2.5 px-0.5">
-                  <div className="flex items-baseline gap-2.5 min-w-0">
-                    <span aria-hidden className="self-stretch w-[3px] rounded-full shrink-0" style={{ background: GOLD }} />
-                    <h3 className="font-serif font-semibold text-2xl leading-tight truncate" style={{ color: NAVY }}>{cat.name}</h3>
-                    <span className="text-xs font-medium text-slate-400 whitespace-nowrap shrink-0">{cat.rooms.filter(r => isFree(r)).length} {t.availableShort}</span>
+              <div key={cat.name} className="mb-7 last:mb-0">
+                <div className="mb-2.5 flex items-baseline justify-between gap-3 px-0.5">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                    <h3 className="font-bold tracking-tight text-[22px] leading-tight text-slate-900">{cat.name}</h3>
+                    <span className="text-sm font-medium text-slate-600 whitespace-nowrap shrink-0">{cat.rooms.filter(r => isFree(r)).length} {t.availableShort}</span>
                   </div>
-                  {voitPrixPage && <span className="text-sm font-semibold whitespace-nowrap shrink-0" style={{ color: GOLD_INK }}>{euro(cat.tarif)}<span className="text-[11px] text-slate-400 font-normal"> {t.perNight}</span></span>}
+                  {voitPrixPage && <span className="text-sm font-semibold whitespace-nowrap shrink-0" style={{ color: "#1e293b" }}>{euro(cat.tarif)}<span className="text-[13px] text-slate-600 font-normal"> {t.perNight}</span></span>}
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                   {cat.rooms.map((r, i) => (
@@ -525,7 +528,7 @@ function BookingView({ code }: { code: string }) {
             ))}
           </div>
         ))}
-        {sections.length === 0 && <p className="text-center text-slate-400 text-sm py-8">{t.noRoomInFilter}</p>}
+        {sections.length === 0 && <p className="text-center text-slate-500 text-sm py-8">{t.noRoomInFilter}</p>}
         </>)}
       </div>
 
@@ -543,9 +546,9 @@ function BookingView({ code }: { code: string }) {
         {selectedRooms.length > 0 && (
           <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} transition={{ type: "spring", stiffness: 360, damping: 32 }}
             className="fixed bottom-0 inset-x-0 z-30 p-3">
-            <div className="max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-100 flex items-center justify-between pl-4 pr-2 py-2">
+            <div className="max-w-md mx-auto bg-white rounded-full shadow-xl flex items-center justify-between pl-5 pr-2 py-2">
               <span className="text-sm text-slate-600"><b>{selectedRooms.length}</b> {selectedRooms.length > 1 ? t.roomsSelected : t.roomSelected}</span>
-              <button onClick={() => setFormOpen(true)} className="h-10 px-5 rounded-full text-white font-semibold text-sm" style={{ background: NAVY }}>{t.book}</button>
+              <button onClick={() => setFormOpen(true)} className="h-12 px-7 rounded-full text-white font-semibold text-[17px]" style={{ background: NAVY }}>{t.book}</button>
             </div>
           </motion.div>
         )}
@@ -701,7 +704,7 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
     <div className="mb-7">
       {/* 1) La consigne. Le geste EST le calendrier : plus de champs de dates globaux —
              chaque chambre porte désormais ses propres nuits. */}
-      <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur p-4 mb-4 shadow-sm">
+      <div className="rounded-[24px] bg-white/90 p-4 mb-4 shadow-[0_12px_32px_rgba(0,20,50,.10)]">
         <p className="text-sm font-medium mb-1" style={{ color: NAVY }}>
           {t.dragHint}
         </p>
@@ -712,7 +715,7 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
         {mesPicks.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">
             {mesPicks.map(({ room, p }) => (
-              <span key={room.id} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+              <span key={room.id} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-medium"
                 style={{ background: "rgba(0,78,124,.08)", color: NAVY }}>
                 Ch. {room.numero} · {ddmm(p.from)} → {ddmm(p.to)}
                 <button type="button" onClick={() => onToggle(room)} aria-label={t.remove}
@@ -725,12 +728,12 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
 
       {/* 2) Où en est le bloc — « j'ai réservé 10 000 / 32 000 ». */}
       {voitBudget && (
-      <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur p-4 mb-4 shadow-sm">
+      <div className="rounded-[24px] bg-white/90 p-4 mb-4 shadow-[0_12px_32px_rgba(0,20,50,.10)]">
         <div className="flex items-baseline justify-between gap-3 mb-2">
-          <p className="text-[11px] uppercase tracking-wider font-semibold" style={{ color: GOLD_INK }}>{t.block}</p>
+          <p className="text-[15px] font-semibold text-slate-700">{t.block}</p>
           <p className="text-sm">
             <b style={{ color: NAVY }}>{euro(budget.engage + budget.moi)}</b>
-            <span className="text-slate-400"> / {euro(budget.enveloppe)}</span>
+            <span className="text-slate-500"> / {euro(budget.enveloppe)}</span>
           </p>
         </div>
         <div className="h-2 rounded-full bg-slate-100 overflow-hidden flex">
@@ -739,7 +742,7 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
           {/* ce que VOUS ajoutez à l'instant (avant validation) */}
           <div style={{ width: `${budget.enveloppe ? (budget.moi / budget.enveloppe) * 100 : 0}%`, background: GOLD }} />
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">
+        <p className="text-[13px] text-slate-500 mt-2">
           {groupe.taxe_sejour_mode === "incluse"
             ? "Hébergement du bloc, taxe de séjour incluse dans le tarif."
             : "Hébergement du bloc, taxe de séjour comprise."}
@@ -749,11 +752,11 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
       )}
 
       {/* 3) Le calendrier. Défile horizontalement si le séjour est long. */}
-      <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur shadow-sm overflow-auto max-h-[70vh] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
+      <div className="rounded-[24px] bg-white shadow-[0_12px_32px_rgba(0,20,50,.10)] overflow-auto max-h-[70vh] [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-30 bg-white text-left px-3 py-2 font-medium text-slate-400 text-xs">{t.room}</th>
+              <th className="sticky left-0 top-0 z-30 bg-white text-left px-3 py-2 font-medium text-slate-500 text-xs">{t.room}</th>
               {jours.map((j) => {
                 const d = new Date(j + "T00:00:00");
                 const we = d.getDay() === 0 || d.getDay() === 6;
@@ -772,14 +775,14 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
           {sections.map((sec) => (
             <tbody key={sec.hotel || "_"}>
               {sec.hotel && (
-                <tr><td colSpan={jours.length + 1} className="px-3 pt-4 pb-1 font-serif font-semibold text-lg" style={{ color: NAVY }}>{sec.hotel}</td></tr>
+                <tr><td colSpan={jours.length + 1} className="px-3 pt-4 pb-1 font-bold tracking-tight text-lg" style={{ color: NAVY }}>{sec.hotel}</td></tr>
               )}
               {sec.cats.map((cat) => (
                 <Fragment key={cat.name}>
                   <tr>
                     <td colSpan={jours.length + 1} className="px-3 pt-3 pb-1">
                       <span className="text-xs font-semibold" style={{ color: NAVY }}>{cat.name}</span>
-                      {voitPrix && <span className="text-xs text-slate-400"> · {euro(cat.tarif)} / nuit</span>}
+                      {voitPrix && <span className="text-xs text-slate-500"> · {euro(cat.tarif)} / nuit</span>}
                     </td>
                   </tr>
                   {cat.rooms.map((r) => {
@@ -888,34 +891,33 @@ function ProPlanner({ groupe, rooms, sections, range, onRange, picks, isFree, on
           ))}
         </table>
       </div>
-      <p className="text-[11px] text-slate-400 mt-2 px-1">
+      <p className="text-[13px] text-slate-500 mt-2 px-1">
         Cliquez une chambre libre sur vos dates pour la sélectionner. Les nuits grisées sont déjà réservées.
       </p>
     </div>
   );
 }
 
-function Hero({ groupe }: { groupe: GroupeMeta }) {
+function Hero({ groupe, hotel }: { groupe: GroupeMeta; hotel: string }) {
   const lang = useLang();
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-9 md:pt-12 text-center">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-        <p className="uppercase tracking-[0.18em] text-[11px] mb-2" style={{ color: GOLD_INK }}>Hôtels Toulon Bord de Mer</p>
-        <h1 className="font-serif font-semibold text-3xl md:text-4xl leading-tight text-slate-800">{groupe.nom}</h1>
-        <p className="mt-2 text-sm text-slate-500 inline-flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> {fmt(groupe.date_arrivee, lang)} → {fmt(groupe.date_depart, lang)}</p>
+    <div className="mx-auto max-w-2xl px-4 pt-20 text-center md:pt-16">
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.5 }}>
+        <p className="text-[15px] font-semibold text-slate-700">{hotel}</p>
+        <h1 className="mt-1 text-balance text-[38px] font-bold leading-[1.05] tracking-[-0.03em] text-slate-900 md:text-[56px]">{groupe.nom}</h1>
+        <p className="mt-3 text-[17px] font-medium text-slate-800">{fmt(groupe.date_arrivee, lang)} → {fmt(groupe.date_depart, lang)}</p>
       </motion.div>
 
       {groupe.cover_image_url && (
         <motion.img
-          // eslint-disable-next-line @next/next/no-img-element
           src={groupe.cover_image_url} alt=""
-          initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, delay: 0.1 }}
-          className="mt-5 mx-auto rounded-3xl shadow-lg w-auto max-w-full sm:max-w-md max-h-[58vh] object-contain bg-white"
+          initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", bounce: 0, duration: 0.5, delay: 0.05 }}
+          className="mx-auto mt-7 max-h-[58vh] w-auto max-w-full rounded-[28px] object-contain shadow-[0_24px_60px_rgba(0,20,50,.22)]"
         />
       )}
 
       {groupe.message_accueil && (
-        <div className="bg-white/90 backdrop-blur rounded-2xl shadow-sm mt-5 px-5 py-4 text-slate-600 text-[15px] leading-relaxed">{groupe.message_accueil}</div>
+        <p className={`${VERRE} mx-auto mt-6 w-fit max-w-full whitespace-pre-line px-6 py-4 text-[17px] leading-relaxed text-slate-800`}>{groupe.message_accueil}</p>
       )}
     </div>
   );
@@ -923,7 +925,7 @@ function Hero({ groupe }: { groupe: GroupeMeta }) {
 
 function RoomBubble({ room, index, selected, planVisible, disabled, free, libres, onClick }: {
   room: Room; index: number; selected: boolean; planVisible: boolean; disabled: boolean; free: boolean;
-  // Chambre déjà prise certaines nuits seulement : combien il en reste.
+  // Chambre déjà prise certaines nuits seulement : LESQUELLES restent libres.
   libres?: string[]; onClick: () => void;
 }) {
   const t = useT();
@@ -934,8 +936,7 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, libres
   const jourCourt = (n: string) => new Date(n + "T00:00:00").toLocaleDateString(LOCALE[lang], { weekday: "short", day: "numeric" });
   const nuitsDe = (from: string, to: string) => nightsBetween(from, to).map(jourCourt).join(", ");
   const partielle = room.taken && free && !!libres?.length;
-  // « Réservée » = plus AUCUNE nuit libre. Une chambre prise en partie reste une
-  // chambre libre, avec ses nuits restantes dites sous la carte.
+  // « Réservée » = plus AUCUNE nuit libre. Une chambre prise en partie reste libre.
   const complet = room.taken && !free;
   const muted = complet || disabled || !free;
   return (
@@ -943,56 +944,40 @@ function RoomBubble({ room, index, selected, planVisible, disabled, free, libres
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.03, 0.3), type: "spring", stiffness: 380, damping: 30 }}
       whileTap={muted && !complet ? {} : { scale: 0.96 }}
-      // Une chambre prise doit se voir SANS lire l'étiquette : fond gris, contenu
-      // estompé et un TAMPON en travers. Le `opacity: .7` d'origine se distinguait
-      // à peine d'une chambre libre, et le gris seul ne suffisait toujours pas —
-      // on cliquait au hasard (Martin, 27/08).
-      className="relative text-left rounded-2xl border p-3 transition shadow-sm overflow-hidden"
+      // Une chambre prise doit se voir SANS lire l'étiquette (Martin, 27/08 : « on cliquait au hasard ») :
+      // fond gris sans relief et cadenas, contre carte blanche en relief et « + ».
+      className="relative min-h-[112px] overflow-hidden rounded-[20px] p-4 text-left transition-shadow"
       style={{
-        background: complet ? "#f1f5f9" : !free ? "#fafafa" : "#fff",
-        borderColor: selected ? NAVY : complet ? "#cbd5e1" : "rgba(0,78,124,.16)",
-        boxShadow: selected ? `0 0 0 2px ${NAVY}` : undefined,
+        background: complet ? "#e6e9ee" : !free ? "#f1f3f6" : "#fff",
+        boxShadow: selected ? `0 0 0 3px ${NAVY}` : complet || !free ? "none" : "0 1px 2px rgba(0,20,50,.06), 0 6px 18px rgba(0,20,50,.07)",
         opacity: !complet && !free ? 0.6 : 1,
       }}>
-      {selected && <span className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-white z-20" style={{ background: NAVY }}><Check className="w-3 h-3" /></span>}
-      {complet && !selected && (
-        // Le tampon du cachet : incliné, encadré, par-dessus tout le reste. Il
-        // reste lisible en trois langues (t.booked), d'où le `whitespace-nowrap`.
-        <span className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <span
-            className="px-2 py-[3px] rounded-[3px] border-2 text-[10px] font-extrabold uppercase tracking-[0.12em] whitespace-nowrap"
-            style={{
-              transform: "rotate(-11deg)",
-              borderColor: "rgba(100,116,139,.55)",
-              color: "rgba(71,85,105,.85)",
-              background: "rgba(255,255,255,.72)",
-            }}>
-            {t.booked}
-          </span>
-        </span>
-      )}
-      <p className={`font-serif font-semibold text-lg leading-none ${complet ? "text-slate-400" : "text-slate-800"}`}>{room.numero}</p>
+      <span aria-hidden className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full"
+        style={{ background: selected ? NAVY : complet ? "#cbd2db" : free ? "#eaf1f8" : "transparent", color: selected ? "#fff" : complet ? "#475569" : NAVY }}>
+        {selected ? <Check className="h-4 w-4" strokeWidth={3} /> : complet ? <Lock className="h-3.5 w-3.5" /> : free ? <Plus className="h-4 w-4" strokeWidth={2.5} /> : null}
+      </span>
+      <p className={`font-bold tracking-tight text-[22px] leading-none ${complet ? "text-slate-500" : "text-slate-900"}`}>{room.numero}</p>
       <div className={`flex items-center gap-1 mt-2 flex-wrap ${complet ? "opacity-40" : ""}`}>
         <Pill><Users className="w-3 h-3" /> {room.pax_max}</Pill>
         {room.twinable && <Pill><BedDouble className="w-3 h-3" /> {t.twin}</Pill>}
       </div>
-      <div className="mt-2 pt-2 border-t border-slate-200/70">
+      <div className="mt-2.5">
         {complet
-          ? <span className="text-[11px] font-medium text-slate-500">{planVisible && room.occupant ? room.occupant : t.booked}</span>
+          ? <span className="text-[15px] font-semibold text-slate-600">{planVisible && room.occupant ? room.occupant : t.booked}</span>
           : !free
           // Ni réservée ni libre : le staff a retiré des nuits du bloc sur cette chambre.
-          ? <span className="text-[11px] text-slate-400">{t.notOffered}</span>
+          ? <span className="text-[13px] text-slate-500">{t.notOffered}</span>
           : partielle && !selected
           // Prise en partie : d'abord qui y dort et quelle nuit, puis la nuit qui reste.
           ? <>
               {(room.periodes || []).map((p, i) => (
-                <span key={i} className="block text-[11px] text-slate-500 truncate">
+                <span key={i} className="block text-[13px] text-slate-500 truncate">
                   {planVisible && p.occupant ? p.occupant : t.booked} · {nuitsDe(p.from, p.to)}
                 </span>
               ))}
-              <span className="block text-[11px] font-medium mt-0.5" style={{ color: NAVY }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
+              <span className="block text-[13px] font-medium mt-0.5" style={{ color: NAVY }}>{t.freeOn} {libres!.map(jourCourt).join(", ")}</span>
             </>
-          : <span className="text-[11px] font-medium" style={{ color: NAVY }}>{selected ? t.selected : t.available}</span>}
+          : <span className="text-[15px] font-semibold" style={{ color: NAVY }}>{selected ? t.selected : t.available}</span>}
       </div>
     </motion.button>
   );
@@ -1014,40 +999,33 @@ function PlanRoomCard({ room, free, planVisible, disabled, couleur, onClick }: {
   // La CATÉGORIE compte autant que le numéro quand on répartit des invités : on ne
   // place pas ses témoins dans une Single par mégarde (Martin, 31/08).
   const cat = typeDe(room, lang);
+  const occupant = planVisible && room.occupant ? room.occupant : null;
+  const initiales = occupant?.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase();
+  const ouverte = !pris && free && !disabled;
   return (
     <button type="button" onClick={onClick} disabled={disabled || (!pris && !free)}
-      className="relative w-full text-left rounded-xl border pl-4 pr-3 py-2.5 transition shadow-sm hover:shadow-md disabled:cursor-default disabled:hover:shadow-sm overflow-hidden"
+      className="flex w-full flex-col rounded-[20px] p-3.5 text-left transition duration-150 enabled:hover:brightness-[.97] enabled:active:scale-[.97] disabled:cursor-default sm:p-4"
       style={{
-        // La catégorie TEINTE toute la carte, elle ne se contente pas d'un filet :
-        // sur un écran large, cinq pixels de couleur au bord ne se voyaient pas
-        // (« faut avoir de bons yeux là », Martin 31/08). Fond à 10 %, bordure à
-        // 40 % — assez pour que les familles de chambres sautent aux yeux, assez
-        // discret pour que le vert des chambres remplies reste dominant.
-        background: pris ? "#eaf5ef" : !free ? "#fafafa" : `${couleur}12`,
-        borderColor: pris ? "rgba(95,158,127,.55)" : `${couleur}55`,
-        opacity: !pris && !free ? 0.55 : 1,
+        // La catégorie TEINTE toute la carte : un filet au bord ne se voyait pas (« faut avoir de bons yeux là », Martin 31/08).
+        background: pris ? "#cdeedb" : !free ? "#f1f3f6" : `color-mix(in srgb, ${couleur} 15%, #fff)`,
+        opacity: !pris && !free ? 0.6 : 1,
       }}>
-      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[7px]"
-        style={{ background: pris ? OCCUPE : couleur }} />
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-serif font-semibold text-xl leading-none" style={{ color: pris ? OCCUPE_INK : "#0f172a" }}>{room.numero}</span>
-        <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500 shrink-0">
-          <Users className="w-3 h-3" />{room.pax_max}
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="text-[26px] font-bold leading-none tracking-[-0.03em] text-slate-900">{room.numero}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600"><Users className="h-4 w-4" />{room.pax_max}</span>
+      </span>
+      {cat && <span className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug" style={{ color: pris ? OCCUPE_INK : couleur }}>{cat}</span>}
+      <span className="mt-auto flex w-full items-center gap-2 pt-3">
+        {(pris || ouverte) && <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold"
+          style={{ background: pris ? OCCUPE_INK : "#fff", color: pris ? "#fff" : couleur }}>
+          {pris ? initiales || <Check className="h-4 w-4" strokeWidth={3} /> : <Plus className="h-4 w-4" strokeWidth={2.5} />}
+        </span>}
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold leading-tight text-slate-800">{pris ? occupant ?? t.booked : free ? t.planFree : t.notOffered}</span>
+          {/* Une chambre remplie reste cliquable : c'est par là qu'on corrige un nom ou libère la chambre (Martin, 31/08). */}
+          {pris && <span className="block text-[13px] font-medium" style={{ color: OCCUPE_INK }}>{t.edit}</span>}
         </span>
-      </div>
-      {cat && (
-        <p className="mt-1 text-[11px] leading-[1.2] line-clamp-2 font-semibold"
-          style={{ color: pris ? "#64748b" : couleur }}>{cat}</p>
-      )}
-      <p className="mt-1.5 text-[12px] font-semibold truncate"
-        style={{ color: pris ? OCCUPE_INK : free ? "#94a3b8" : "#cbd5e1" }}>
-        {pris ? (planVisible && room.occupant ? room.occupant : t.booked) : free ? t.available : t.notOffered}
-      </p>
-      {/* Une chambre remplie reste cliquable : c'est par là qu'on corrige un nom,
-          change les nuits ou libère la chambre. Sans ça, une chambre saisie était
-          définitivement figée (Martin, 31/08 : « j'ai pris une chambre test, ba je
-          peux rien en faire »). */}
-      {pris && <p className="mt-0.5 text-[10px] font-medium underline decoration-dotted" style={{ color: OCCUPE_INK, opacity: .75 }}>{t.edit}</p>}
+      </span>
     </button>
   );
 }
@@ -1082,62 +1060,36 @@ function PlanCoupe({ paliers, planVisible, closed, isFree, onPick, onManage, cou
 
   return (
     <div className="mb-8">
-      {/* Compteur + légende des catégories : deux lignes qui suffisent à lire tout
-          le reste sans notice. */}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mb-3 text-sm">
-        <span className="font-semibold" style={{ color: OCCUPE_INK }}>{counts.taken} <span className="font-normal text-slate-500">{t.planFilled}</span></span>
-        <span aria-hidden className="w-px h-4 bg-slate-300" />
-        <span className="font-semibold" style={{ color: NAVY }}>{counts.free} <span className="font-normal text-slate-500">{t.planToFill}</span></span>
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mb-5">
-        {categories.map((c, i) => (
-          <span key={c} className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full"
-            style={{
-              color: TEINTES_CATEGORIE[i % TEINTES_CATEGORIE.length],
-              background: `${TEINTES_CATEGORIE[i % TEINTES_CATEGORIE.length]}14`,
-              border: `1px solid ${TEINTES_CATEGORIE[i % TEINTES_CATEGORIE.length]}44`,
-            }}>
-            {c}
-          </span>
-        ))}
-      </div>
-
-      {/* Un panneau opaque : posées à même la photo de mer, les cartes blanches
-          n'avaient plus aucun contraste et tout se noyait (Martin, 31/08). */}
-      <div className="rounded-3xl bg-white/92 backdrop-blur-sm shadow-lg ring-1 ring-slate-900/5 px-3 sm:px-5 py-4">
-        <div className="relative">
-          {/* La cage d'escalier : un trait continu qui relie les paliers et donne à
-              l'empilement sa lecture d'élévation. */}
-          <span aria-hidden className="hidden sm:block absolute left-[92px] top-2 bottom-2 w-px bg-slate-200" />
-          <div className="divide-y divide-slate-100">
-            {paliers.map((p) => (
-              // Sur téléphone le libellé passe AU-DESSUS de la rangée : gardé dans une
-              // colonne de gauche, il ne restait plus que ~90 px par chambre et un
-              // palier de trois se cassait en deux lignes — le bâtiment ne se lisait
-              // plus. Sur écran large il reprend sa place, le long de la cage d'escalier.
-              <div key={p.ordre} className="flex flex-col sm:flex-row sm:items-stretch gap-1.5 sm:gap-5 py-2.5 first:pt-0 last:pb-0">
-                <div className="sm:w-[84px] shrink-0 sm:pt-2.5 pl-1 sm:pl-0 sm:text-right">
-                  <span className="block text-[11px] sm:text-[13px] font-semibold leading-tight" style={{ color: NAVY }}>{p.nom}</span>
-                </div>
-                <span aria-hidden className="hidden sm:block relative shrink-0 w-0">
-                  <span className="absolute -left-[5px] top-[13px] w-2.5 h-2.5 rounded-full border-2 border-white shadow-sm" style={{ background: GOLD }} />
-                </span>
-                {/* Centré et étiré plutôt qu'une grille fixe : cinq paliers sur sept
-                    n'ont que deux chambres, et une grille de trois colonnes laissait
-                    une colonne vide à droite à chaque fois — le bâtiment paraissait
-                    amputé. Là, chaque palier occupe sa ligne et la silhouette se lit. */}
-                <div className="flex-1 flex flex-wrap justify-center gap-2.5">
-                  {p.rooms.map((r) => (
-                    <div key={r.id} className="flex-1 basis-0 min-w-[100px] max-w-[300px] flex">
-                      <PlanRoomCard room={r} free={isFree(r)} planVisible={planVisible}
-                        disabled={closed && !r.taken} couleur={couleurDe(r)}
-                      onClick={() => (r.taken ? onManage(r) : onPick(r))} />
-                    </div>
-                  ))}
-                </div>
-              </div>
+      <div className={`${VERRE} px-3 py-5 sm:px-7 sm:py-7`}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1">
+          <p className="text-[22px] font-bold tracking-[-0.02em] text-slate-900">{t.planLeft.replace("{n}", String(counts.free)).replace("{total}", String(counts.all))}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {categories.map((c, i) => (
+              <span key={c} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: TEINTES_CATEGORIE[i % TEINTES_CATEGORIE.length] }} />{c}
+              </span>
             ))}
           </div>
+        </div>
+        <div className="grid gap-4 sm:gap-3">
+          {paliers.map((p) => (
+            // Au téléphone le libellé passe AU-DESSUS de la rangée : à gauche, un palier de trois chambres se cassait
+            // en deux lignes et le bâtiment ne se lisait plus.
+            <div key={p.ordre} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+              <span className="shrink-0 px-1 text-[15px] font-semibold text-slate-700 sm:w-[76px]">{p.nom}</span>
+              {/* Centré et étiré plutôt qu'une grille fixe : la plupart des paliers n'ont que deux chambres, et une
+                  grille de trois colonnes laissait un trou à droite à chaque fois. */}
+              <div className="flex flex-1 flex-wrap justify-center gap-2 sm:gap-3">
+                {p.rooms.map((r) => (
+                  <div key={r.id} className="flex min-w-[100px] max-w-[320px] flex-1 basis-0">
+                    <PlanRoomCard room={r} free={isFree(r)} planVisible={planVisible}
+                      disabled={closed && !r.taken} couleur={couleurDe(r)}
+                      onClick={() => (r.taken ? onManage(r) : onPick(r))} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -1226,7 +1178,7 @@ function PlanSheet({ code, groupe, room, onClose, onDone }: {
           nuitsMin={nuitsMin} onChange={(r) => { setDa(r.from); setDd(r.to); }} />
 
         {nuitsMin > 0 && (
-          <p className="text-xs text-slate-500">
+          <p className="text-[14px] text-slate-500">
             Séjour de {nuitsMin} nuits minimum.
           </p>
         )}
@@ -1401,16 +1353,16 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
     <Sheet onClose={onClose} title={`${rooms.length} chambre${rooms.length > 1 ? "s" : ""}`} subtitle="Réserver">
       <div className="px-5 py-5 space-y-4">
         {/* Récap type de chambre + prix */}
-        <div className="rounded-xl border p-3.5 space-y-2" style={{ borderColor: "rgba(0,78,124,.14)", background: "rgba(0,78,124,.03)" }}>
+        <div className="rounded-[20px] p-4 space-y-2" style={{ background: "#f1f4f8" }}>
           {rooms.map(r => (
             <div key={r.id} className="flex items-baseline justify-between gap-3">
-              <span className="font-serif font-semibold text-base leading-tight truncate" style={{ color: NAVY }}>
+              <span className="font-bold tracking-tight text-base leading-tight truncate" style={{ color: NAVY }}>
                 {typeDe(r, lang) || t.room}
-                <span className="ml-1.5 text-xs font-normal text-slate-400">n° {r.numero}</span>
+                <span className="ml-1.5 text-[14px] font-normal text-slate-500">n° {r.numero}</span>
               </span>
               {voitPrixF && (
                 <span className="text-sm font-semibold whitespace-nowrap shrink-0" style={{ color: GOLD_INK }}>
-                  {euro(r.tarif)}<span className="text-[11px] text-slate-400 font-normal"> {t.perNight}</span>
+                  {euro(r.tarif)}<span className="text-[13px] text-slate-500 font-normal"> {t.perNight}</span>
                 </span>
               )}
             </div>
@@ -1421,19 +1373,19 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
           <div className="flex items-baseline justify-between gap-3 pt-2 border-t" style={{ borderColor: "rgba(0,78,124,.1)" }}>
             <span className="text-sm font-semibold" style={{ color: NAVY }}>
               {tsMode === "ajoutee" ? t.totalStay : t.totalAccommodation}
-              <span className="ml-1.5 text-[11px] font-normal text-slate-400">{nights} {nights > 1 ? t.nights : t.night}{rooms.length > 1 ? ` · ${rooms.length} ${t.rooms}` : ""}</span>
+              <span className="ml-1.5 text-[13px] font-normal text-slate-500">{nights} {nights > 1 ? t.nights : t.night}{rooms.length > 1 ? ` · ${rooms.length} ${t.rooms}` : ""}</span>
               {/* Le petit-déjeuner entre dans le total, donc il se dit dans le total :
                   un supplément qui n'apparaît qu'au moment de payer est une mauvaise
                   surprise. */}
               {totalPdj > 0 && (
-                <span className="block text-[11px] font-normal text-slate-400 mt-0.5">{t.ofWhichBreakfast} {euro2(totalPdj)}</span>
+                <span className="block text-[13px] font-normal text-slate-500 mt-0.5">{t.ofWhichBreakfast} {euro2(totalPdj)}</span>
               )}
             </span>
             <span className="text-base font-semibold whitespace-nowrap shrink-0" style={{ color: GOLD_INK }}>{euro(totalHebergement + totalTaxe + totalPdj)}</span>
           </div>
           )}
           {voitPrixF && (
-          <div className="text-[11px] text-slate-500 leading-relaxed">
+          <div className="text-[13px] text-slate-500 leading-relaxed">
             <span className="font-medium text-slate-600">{t.taxeSejour}</span>{" "}
             {tsMode === "incluse"
               ? <>{t.taxeIncluded}</>
@@ -1454,7 +1406,7 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
             onChange={(r) => { setDa(r.from); setDd(r.to); }} />
         )}
         {!isPro && nuitsMin > 0 && (
-          <p className="text-xs text-slate-500 -mt-1">Séjour de {nuitsMin} nuits minimum.</p>
+          <p className="text-[14px] text-slate-500 -mt-1">Séjour de {nuitsMin} nuits minimum.</p>
         )}
 
         {/* Détail par chambre */}
@@ -1464,26 +1416,26 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
             <div key={r.id} className="rounded-xl border border-slate-200 p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium text-slate-800">
-                  {r.numero}{typeDe(r, lang) ? <span className="text-xs text-slate-400 font-normal"> · {typeDe(r, lang)}</span> : null}
+                  {r.numero}{typeDe(r, lang) ? <span className="text-[14px] text-slate-500 font-normal"> · {typeDe(r, lang)}</span> : null}
                   {/* En 'pro' chaque chambre a SES nuits → on les montre ici, il n'y a plus de
                       couple Arrivée/Départ global qui vaudrait pour tout le monde. */}
                   {picks?.[r.id] && (
-                    <span className="block text-[11px] font-normal mt-0.5" style={{ color: NAVY }}>
+                    <span className="block text-[13px] font-normal mt-0.5" style={{ color: NAVY }}>
                       {fmt(picks[r.id].from, lang)} → {fmt(picks[r.id].to, lang)}
-                      <span className="text-slate-400"> · {nightsOf(r)} nuit{nightsOf(r) > 1 ? "s" : ""}</span>
+                      <span className="text-slate-500"> · {nightsOf(r)} nuit{nightsOf(r) > 1 ? "s" : ""}</span>
                     </span>
                   )}
                 </span>
                 {/* Le pas « − 1 + » n'avait AUCUN libellé (Martin : « c'est quoi le +1 ? »). */}
                 <span className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-slate-400">{t.persons}</span>
+                  <span className="text-[13px] text-slate-500">{t.persons}</span>
                   <Stepper value={cfg[r.id]?.pax ?? 1} min={1} max={r.pax_max} onChange={(v) => setRoomCfg(r.id, { pax: v })} />
                 </span>
               </div>
               {r.twinable && (
                 <div className="grid grid-cols-2 gap-2 mt-2.5">
                   {(["double", "twin"] as const).map(opt => (
-                    <button key={opt} type="button" onClick={() => setRoomCfg(r.id, { lit: opt })} className="h-9 rounded-lg border text-xs font-medium"
+                    <button key={opt} type="button" onClick={() => setRoomCfg(r.id, { lit: opt })} className="h-9 rounded-lg border text-[14px] font-medium"
                       style={cfg[r.id]?.lit === opt ? { borderColor: NAVY, background: "rgba(0,78,124,.06)", color: NAVY } : { borderColor: "#e2e8f0", color: "#64748b" }}>
                       {opt === "double" ? t.oneBed : t.twoBeds}
                     </button>
@@ -1494,15 +1446,15 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
                   forcément tous les matins. La nuit du 25 vaut le petit-déjeuner du
                   matin du 26 — d'où le libellé en date de service. */}
               {r.pdjPrix != null && nuitsDe(r).length > 0 && (
-                <div className="mt-2.5 rounded-lg border border-slate-100 bg-slate-50/60 p-2.5">
+                <div className="mt-2.5 rounded-2xl bg-slate-50 p-2.5">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-medium text-slate-600">
+                    <span className="text-[13px] font-medium text-slate-600">
                       {t.breakfast}
                       {voitPrixF && (r.pdjPrix > 0
-                        ? <span className="text-slate-400 font-normal"> · {euro2(r.pdjPrix)} {t.perPerson}</span>
-                        : <span className="text-slate-400 font-normal"> · {t.breakfastFree}</span>)}
+                        ? <span className="text-slate-500 font-normal"> · {euro2(r.pdjPrix)} {t.perPerson}</span>
+                        : <span className="text-slate-500 font-normal"> · {t.breakfastFree}</span>)}
                     </span>
-                    <button type="button" onClick={() => togglePdjTout(r)} className="text-[11px] font-semibold shrink-0" style={{ color: NAVY }}>
+                    <button type="button" onClick={() => togglePdjTout(r)} className="text-[13px] font-semibold shrink-0" style={{ color: NAVY }}>
                       {pdjDe(r).length >= nuitsDe(r).length ? t.removeAll : t.allMornings}
                     </button>
                   </div>
@@ -1511,7 +1463,7 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
                       const on = pdjDe(r).includes(n);
                       return (
                         <button key={n} type="button" onClick={() => togglePdj(r, n)}
-                          className="h-8 px-2.5 rounded-lg border text-[11px] font-medium transition"
+                          className="h-8 px-2.5 rounded-lg border text-[13px] font-medium transition"
                           style={on ? { borderColor: NAVY, background: "rgba(0,78,124,.08)", color: NAVY } : { borderColor: "#e2e8f0", color: "#94a3b8", background: "#fff" }}>
                           {ddmm(nextDay(n))}
                         </button>
@@ -1519,7 +1471,7 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
                     })}
                   </div>
                   {pdjDe(r).length > 0 && voitPrixF && r.pdjPrix > 0 && (
-                    <p className="text-[11px] text-slate-400 mt-2">
+                    <p className="text-[13px] text-slate-500 mt-2">
                       {pdjDe(r).length} {pdjDe(r).length > 1 ? t.mornings : t.morning} × {cfg[r.id]?.pax ?? 1} · ={" "}
                       <span className="font-semibold text-slate-600">{euro2(r.pdjPrix * pdjDe(r).length * (cfg[r.id]?.pax ?? 1))}</span>
                     </p>
@@ -1530,14 +1482,14 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-end gap-3">
           <div><Label>{isPro ? t.pinOptional : t.pinCreate}</Label><PinInput value={pin} onChange={setPin} /></div>
           <div><Label>{t.pinConfirm}</Label><PinInput value={pin2} onChange={setPin2} /></div>
         </div>
-        <p className="text-[11px] text-slate-400 -mt-2">{isPro ? t.pinHintOptional : t.pinHintRequired}</p>
+        <p className="text-[13px] text-slate-500 -mt-2">{isPro ? t.pinHintOptional : t.pinHintRequired}</p>
 
         {groupe.conditions_annulation && (
-          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs text-slate-500 leading-relaxed">
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-[14px] text-slate-500 leading-relaxed">
             <span className="font-medium text-slate-600">{t.cancellationTerms} </span>{groupe.conditions_annulation}
           </div>
         )}
@@ -1593,9 +1545,9 @@ function PaymentScreen({ payments, groupe }: { payments: { hotel_id: string; hot
   const garantie = payments.some((p) => p.garantie);
   if (garantie) return (
     <main className="min-h-screen flex items-center justify-center px-5">
-      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl shadow-lg max-w-md w-full p-7 text-center">
+      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-[28px] shadow-[0_24px_60px_rgba(0,20,50,.18)] max-w-md w-full p-7 text-center">
         <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center" style={{ background: "rgba(0,78,124,.08)", color: NAVY }}><Check className="w-7 h-7" /></div>
-        <h1 className="font-serif font-semibold text-2xl text-slate-800 mt-4">{en ? "Guarantee your booking" : "Garantissez votre réservation"}</h1>
+        <h1 className="font-bold tracking-tight text-2xl text-slate-800 mt-4">{en ? "Guarantee your booking" : "Garantissez votre réservation"}</h1>
         <p className="text-slate-500 text-sm mt-2">{en
           ? `Your room for “${groupe.nom}” is held. Register a card as a guarantee to confirm it: nothing is charged now. Your bank will ask you to approve (3-D Secure).`
           : `Votre chambre pour « ${groupe.nom} » est retenue. Enregistrez une carte en garantie pour la confirmer : rien n’est débité. Votre banque vous demandera de valider (3-D Secure).`}</p>
@@ -1606,7 +1558,7 @@ function PaymentScreen({ payments, groupe }: { payments: { hotel_id: string; hot
             </a>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-4">{t.payStripeNote}</p>
+        <p className="text-[13px] text-slate-500 mt-4">{t.payStripeNote}</p>
       </motion.div>
     </main>
   );
@@ -1614,16 +1566,16 @@ function PaymentScreen({ payments, groupe }: { payments: { hotel_id: string; hot
   const multi = payments.length > 1;
   return (
     <main className="min-h-screen flex items-center justify-center px-5">
-      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl shadow-lg max-w-md w-full p-7 text-center">
+      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-[28px] shadow-[0_24px_60px_rgba(0,20,50,.18)] max-w-md w-full p-7 text-center">
         <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center" style={{ background: "rgba(0,78,124,.08)", color: NAVY }}><Check className="w-7 h-7" /></div>
-        <h1 className="font-serif font-semibold text-2xl text-slate-800 mt-4">{t.payTitle}</h1>
+        <h1 className="font-bold tracking-tight text-2xl text-slate-800 mt-4">{t.payTitle}</h1>
         <p className="text-slate-500 text-sm mt-2">Votre réservation pour « {groupe.nom} » est en attente de paiement. Réglez pour la confirmer.</p>
-        {multi && <p className="text-[11px] text-slate-400 mt-1">{t.payTwoHotels}</p>}
+        {multi && <p className="text-[13px] text-slate-500 mt-1">{t.payTwoHotels}</p>}
         <div className="mt-5 space-y-2.5 text-left">
           {payments.map((p) => (
-            <div key={p.hotel_id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3">
+            <div key={p.hotel_id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-100 px-4 py-3">
               <div className="min-w-0">
-                {multi && <div className="text-[11px] text-slate-400 truncate">{p.hotelNom}</div>}
+                {multi && <div className="text-[13px] text-slate-500 truncate">{p.hotelNom}</div>}
                 <div className="text-2xl font-bold leading-none" style={{ color: NAVY }}>{euro(p.amount)}</div>
               </div>
               <a href={p.url} className="h-11 px-6 rounded-full font-semibold flex items-center shrink-0 hover:opacity-95 transition" style={{ background: NAVY, color: "#fff" }}>
@@ -1632,7 +1584,7 @@ function PaymentScreen({ payments, groupe }: { payments: { hotel_id: string; hot
             </div>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-4">{t.payStripeNote}</p>
+        <p className="text-[13px] text-slate-500 mt-4">{t.payStripeNote}</p>
       </motion.div>
     </main>
   );
@@ -1647,20 +1599,20 @@ function Confirmation({ code, refId, pin, groupe }: { code: string; refId: strin
   }, [code, refId, pin]);
   return (
     <main className="min-h-screen flex items-center justify-center px-5">
-      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl shadow-lg max-w-md w-full p-7 text-center">
+      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-[28px] shadow-[0_24px_60px_rgba(0,20,50,.18)] max-w-md w-full p-7 text-center">
         <div className="w-14 h-14 rounded-full mx-auto flex items-center justify-center" style={{ background: "rgba(0,78,124,.08)", color: NAVY }}><Check className="w-7 h-7" /></div>
-        <h1 className="font-serif font-semibold text-2xl text-slate-800 mt-4">{t.roomTaken}</h1>
+        <h1 className="font-bold tracking-tight text-2xl text-slate-800 mt-4">{t.roomTaken}</h1>
         <p className="text-slate-500 text-sm mt-2">Votre réservation pour « {groupe.nom} » est confirmée.</p>
-        <div className="mt-5 rounded-2xl p-4" style={{ background: "rgba(0,78,124,.06)", border: "1px solid rgba(0,78,124,.15)" }}>
-          <p className="text-xs text-slate-500">{t.yourPin}</p>
-          <p className="font-serif font-bold text-3xl tracking-[0.3em] mt-1" style={{ color: NAVY }}>{pin}</p>
-          <p className="text-[11px] text-slate-500 mt-1.5">{t.keepPin}</p>
+        <div className="mt-5 rounded-2xl p-4" style={{ background: "rgba(0,78,124,.06)" }}>
+          <p className="text-[14px] text-slate-500">{t.yourPin}</p>
+          <p className="font-bold tracking-tight text-3xl tracking-[0.3em] mt-1" style={{ color: NAVY }}>{pin}</p>
+          <p className="text-[13px] text-slate-500 mt-1.5">{t.keepPin}</p>
         </div>
-        <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-left">
-          <p className="text-xs text-slate-500 mb-2">{t.yourLink}</p>
+        <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-left">
+          <p className="text-[14px] text-slate-500 mb-2">{t.yourLink}</p>
           <div className="flex items-center gap-2">
-            <input readOnly value={link} className="flex-1 text-xs bg-white border border-slate-200 rounded-lg px-2 h-9 text-slate-600" />
-            <button onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })} className="h-9 px-3 rounded-lg text-white text-xs font-medium" style={{ background: NAVY }}>{copied ? "Copié" : "Copier"}</button>
+            <input readOnly value={link} className="flex-1 text-[14px] bg-white border border-slate-200 rounded-lg px-2 h-9 text-slate-600" />
+            <button onClick={() => navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })} className="h-9 px-3 rounded-lg text-white text-[14px] font-medium" style={{ background: NAVY }}>{copied ? "Copié" : "Copier"}</button>
           </div>
         </div>
         <a href={link} className="inline-block mt-4 text-sm font-medium" style={{ color: NAVY }}>{t.manageLink}</a>
@@ -1806,16 +1758,16 @@ function ManageView({ token }: { token: string }) {
   return (
     <main className="min-h-screen px-4 py-8">
       <div className="max-w-lg mx-auto">
-        <a href={`/groupe/${groupe.code}`} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 mb-4">
+        <a href={`/groupe/${groupe.code}`} className="inline-flex items-center gap-1 text-[15px] font-medium text-slate-800 mb-4">
           <ArrowLeft className="w-4 h-4" /> Retour aux chambres
         </a>
-        <p className="uppercase tracking-[0.18em] text-[11px] text-center mb-1" style={{ color: GOLD_INK }}>{groupe.nom}</p>
-        <h1 className="font-serif font-semibold text-2xl text-slate-800 text-center mb-5">{t.myResa}</h1>
+        <p className="text-[15px] font-semibold text-slate-700 text-center mb-1">{groupe.nom}</p>
+        <h1 className="font-bold tracking-tight text-[38px] leading-tight text-slate-900 text-center mb-6">{t.myResa}</h1>
 
         {!groupe.locked && hasPin && !codeKnown && (
-          <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+          <div className="bg-white rounded-[24px] shadow-[0_12px_32px_rgba(0,20,50,.10)] p-4 mb-4">
             <CodeField value={code} onChange={setCode} />
-            <p className="text-[11px] text-slate-400 mt-1.5">{t.pinAsked}</p>
+            <p className="text-[13px] text-slate-500 mt-1.5">{t.pinAsked}</p>
           </div>
         )}
         {groupe.locked && <Banner>{t.deadlinePassed}</Banner>}
@@ -1841,21 +1793,21 @@ function ManageView({ token }: { token: string }) {
           <div className="flex items-start gap-2.5 px-1 mb-4">
             <Check className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <p className="font-serif font-semibold text-slate-800">{t.payThanks}</p>
-              <p className="text-xs text-slate-500 mt-0.5">{t.payThanksNote}</p>
+              <p className="font-bold tracking-tight text-slate-800">{t.payThanks}</p>
+              <p className="text-[14px] text-slate-500 mt-0.5">{t.payThanksNote}</p>
             </div>
           </div>
         )}
 
         {pending.length > 0 && (
-          <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 border-2" style={{ borderColor: NAVY }}>
-            <p className="font-serif font-semibold text-slate-800">{t.payTitle}</p>
-            <p className="text-xs text-slate-500 mt-0.5 mb-3">Vos chambres sont tenues 30 minutes.{pending.length > 1 ? " Un paiement par établissement." : ""}</p>
+          <div className="bg-white rounded-[24px] shadow-[0_12px_32px_rgba(0,20,50,.10)] p-4 mb-4">
+            <p className="font-bold tracking-tight text-slate-800">{t.payTitle}</p>
+            <p className="text-[14px] text-slate-500 mt-0.5 mb-3">Vos chambres sont tenues 30 minutes.{pending.length > 1 ? " Un paiement par établissement." : ""}</p>
             <div className="space-y-2">
               {pending.map((p) => (
-                <div key={p.hotel_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+                <div key={p.hotel_id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-100 px-4 py-3">
                   <div className="min-w-0">
-                    {pending.length > 1 && <div className="text-[11px] text-slate-400 truncate">{p.hotelNom}</div>}
+                    {pending.length > 1 && <div className="text-[13px] text-slate-500 truncate">{p.hotelNom}</div>}
                     <div className="text-xl font-bold leading-none" style={{ color: NAVY }}>{euro(p.amount)}</div>
                   </div>
                   <a href={p.url} className="h-10 px-5 rounded-full font-semibold flex items-center shrink-0" style={{ background: NAVY, color: "#fff" }}>{t.pay}</a>
@@ -1866,22 +1818,22 @@ function ManageView({ token }: { token: string }) {
         )}
 
         {canPay && pending.length === 0 && (
-          <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 border" style={{ borderColor: GOLD }}>
+          <div className="bg-white rounded-[24px] shadow-[0_12px_32px_rgba(0,20,50,.10)] p-4 mb-4">
             {!payLinks ? (
               <>
-                <p className="font-serif font-semibold text-slate-800">{t.payOnline}</p>
-                <p className="text-xs text-slate-500 mt-0.5 mb-3">{t.payOnlineNote}</p>
+                <p className="font-bold tracking-tight text-slate-800">{t.payOnline}</p>
+                <p className="text-[14px] text-slate-500 mt-0.5 mb-3">{t.payOnlineNote}</p>
                 <button onClick={startPay} disabled={payBusy} className="w-full h-11 rounded-full font-semibold text-white disabled:opacity-60" style={{ background: NAVY }}>
                   {payBusy ? "…" : "Payer en ligne"}
                 </button>
               </>
             ) : (
               <div className="space-y-2">
-                <p className="font-serif font-semibold text-slate-800 mb-1">{t.payTitle}</p>
+                <p className="font-bold tracking-tight text-slate-800 mb-1">{t.payTitle}</p>
                 {payLinks.map((p, i) => (
-                  <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+                  <div key={i} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-100 px-4 py-3">
                     <div className="min-w-0">
-                      {payLinks.length > 1 && <div className="text-[11px] text-slate-400 truncate">{p.hotelNom}</div>}
+                      {payLinks.length > 1 && <div className="text-[13px] text-slate-500 truncate">{p.hotelNom}</div>}
                       <div className="text-xl font-bold leading-none" style={{ color: NAVY }}>{euro(p.amount)}</div>
                     </div>
                     <a href={p.url} className="h-10 px-5 rounded-full font-semibold flex items-center shrink-0" style={{ background: NAVY, color: "#fff" }}>{t.pay}</a>
@@ -1897,17 +1849,17 @@ function ManageView({ token }: { token: string }) {
             const annulee = r.statut === "annulee";
             const editing = editingId === r.id;
             return (
-              <div key={r.id} className="bg-white rounded-2xl shadow-sm overflow-hidden">
+              <div key={r.id} className="bg-white rounded-[24px] shadow-[0_12px_32px_rgba(0,20,50,.10)] overflow-hidden">
                 <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
                   <div>
-                    <span className="font-serif font-semibold text-lg text-slate-800">{r.numero}</span>
-                    {typeDe(r, lang) && <span className="text-xs text-slate-400"> · {typeDe(r, lang)}</span>}
+                    <span className="font-bold tracking-tight text-lg text-slate-800">{r.numero}</span>
+                    {typeDe(r, lang) && <span className="text-[14px] text-slate-500"> · {typeDe(r, lang)}</span>}
                   </div>
                   {annulee
-                    ? <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-600 border border-rose-200">{t.statusCanceled}</span>
+                    ? <span className="px-2 py-0.5 rounded-full text-[13px] font-medium bg-rose-50 text-rose-600">{t.statusCanceled}</span>
                     : r.statut === "en_attente_paiement"
-                      ? <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">{t.statusPending}</span>
-                      : <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">{t.statusConfirmed}</span>}
+                      ? <span className="px-2 py-0.5 rounded-full text-[13px] font-medium bg-amber-50 text-amber-700">{t.statusPending}</span>
+                      : <span className="px-2 py-0.5 rounded-full text-[13px] font-medium bg-emerald-50 text-emerald-700">{t.statusConfirmed}</span>}
                 </div>
                 {!annulee && (
                   <div className="px-5 py-4 space-y-3">
@@ -1918,12 +1870,12 @@ function ManageView({ token }: { token: string }) {
                         {r.twinable && <Row icon={<BedDouble className="w-4 h-4" />} label={t.beds} value={r.config_lit === "twin" ? "2 lits" : "1 grand lit"} />}
                         <Row icon={<Users className="w-4 h-4" />} label="Personnes" value={String(r.nb_personnes)} />
                         {r.statut === "en_attente_paiement" && (
-                          <p className="text-[11px] text-amber-600 pt-1">{t.payToConfirm}</p>
+                          <p className="text-[13px] text-amber-600 pt-1">{t.payToConfirm}</p>
                         )}
                         {!groupe.locked && estGerable(r.statut) && (
                           <div className="flex gap-2 pt-1">
                             <button onClick={() => startEdit(r)} className="flex-1 h-10 rounded-full text-white font-medium text-sm inline-flex items-center justify-center gap-1.5" style={{ background: NAVY }}><Pencil className="w-4 h-4" /> {t.edit}</button>
-                            <button onClick={() => { if (ensureCode()) setCancelTarget({ id: r.id, numero: r.numero }); }} disabled={busy} className="h-10 px-4 rounded-full border border-rose-200 text-rose-600 font-medium text-sm inline-flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> {t.cancel}</button>
+                            <button onClick={() => { if (ensureCode()) setCancelTarget({ id: r.id, numero: r.numero }); }} disabled={busy} className="h-10 px-4 rounded-full bg-rose-50 text-rose-700 font-medium text-sm inline-flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" /> {t.cancel}</button>
                           </div>
                         )}
                       </>
@@ -1950,7 +1902,7 @@ function ManageView({ token }: { token: string }) {
                           <Stepper value={pax} min={1} max={r.pax_max} onChange={setPax} />
                         </div>
                         <div className="flex gap-2">
-                          <button onClick={() => setEditingId(null)} className="h-10 px-4 rounded-full border border-slate-200 text-slate-600 font-medium text-sm">{t.back}</button>
+                          <button onClick={() => setEditingId(null)} className="h-10 px-4 rounded-full bg-slate-100 text-slate-800 font-semibold text-sm">{t.back}</button>
                           <button onClick={() => save(r.id)} disabled={busy} className="flex-1 h-10 rounded-full text-white font-medium text-sm inline-flex items-center justify-center gap-1.5" style={{ background: NAVY }}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Check className="w-4 h-4" /> {t.save}</>}</button>
                         </div>
                         {/* On atterrit désormais DIRECTEMENT ici depuis le plan : sans ce
@@ -1959,7 +1911,7 @@ function ManageView({ token }: { token: string }) {
                             en rouge : on ne libère pas une chambre par mégarde. */}
                         {!groupe.locked && estGerable(r.statut) && (
                           <button onClick={() => { if (ensureCode()) setCancelTarget({ id: r.id, numero: r.numero }); }} disabled={busy}
-                            className="w-full mt-1 h-9 rounded-full border border-rose-200 text-rose-600 font-medium text-[13px] inline-flex items-center justify-center gap-1.5">
+                            className="w-full mt-1 h-9 rounded-full bg-rose-50 text-rose-700 font-medium text-[13px] inline-flex items-center justify-center gap-1.5">
                             <Trash2 className="w-3.5 h-3.5" /> {t.planClear}
                           </button>
                         )}
@@ -1981,13 +1933,13 @@ function ManageView({ token }: { token: string }) {
           <motion.div ref={refAnnulation} role="dialog" aria-modal="true" aria-label={t.cancelRoom} tabIndex={-1}
             initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl shadow-xl max-w-sm w-full p-6 text-center">
             <div className="w-12 h-12 rounded-full mx-auto flex items-center justify-center bg-rose-50 text-rose-600"><Trash2 className="w-6 h-6" /></div>
-            <h2 className="font-serif font-semibold text-xl text-slate-800 mt-3">{t.cancelRoom}</h2>
+            <h2 className="font-bold tracking-tight text-xl text-slate-800 mt-3">{t.cancelRoom}</h2>
             <p className="text-sm text-slate-500 mt-1.5">{t.room} <b>{cancelTarget.numero}</b> {t.cancelDefinitive}</p>
             {groupe.conditions_annulation && (
-              <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">{groupe.conditions_annulation}</p>
+              <p className="text-[13px] text-slate-500 mt-2 leading-relaxed">{groupe.conditions_annulation}</p>
             )}
             <div className="flex gap-2 mt-5">
-              <button onClick={() => setCancelTarget(null)} disabled={busy} className="flex-1 h-11 rounded-full border border-slate-200 text-slate-600 font-medium text-sm">{t.back}</button>
+              <button onClick={() => setCancelTarget(null)} disabled={busy} className="flex-1 h-11 rounded-full bg-slate-100 text-slate-800 font-semibold text-sm">{t.back}</button>
               <button onClick={doCancel} disabled={busy} className="flex-1 h-11 rounded-full text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5" style={{ background: "#e11d48" }}>
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirmer"}
               </button>
@@ -2009,13 +1961,13 @@ function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle
   const ref = useModale<HTMLDivElement>(true, onClose);
   return (
     <motion.div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={onClose} />
       <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={`${subtitle} — ${title}`} tabIndex={-1}
         initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 360, damping: 34 }}
-        className="relative bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
-        <div className="sticky top-0 bg-white/95 backdrop-blur px-5 py-4 flex items-center justify-between border-b border-slate-100 z-10">
-          <div><p className="text-[11px] uppercase tracking-widest text-slate-400">{subtitle}</p><h2 className="font-serif font-semibold text-xl text-slate-800">{title}</h2></div>
-          <button onClick={onClose} aria-label={t.close} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+        className="relative bg-white w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] shadow-2xl max-h-[92dvh] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
+        <div className="sticky top-0 bg-white/95 backdrop-blur px-5 py-4 flex items-center justify-between gap-3 z-10">
+          <div className="min-w-0"><h2 className="text-[24px] font-bold leading-tight tracking-[-0.025em] text-slate-900">{title}</h2><p className="text-[15px] text-slate-600">{subtitle}</p></div>
+          <button onClick={onClose} aria-label={t.close} className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center text-slate-600 hover:text-slate-900"><X className="w-5 h-5" /></button>
         </div>
         {children}
       </motion.div>
@@ -2029,27 +1981,22 @@ function hotelStars(name: string) {
   return 0;
 }
 function HotelHeader({ name }: { name: string }) {
-  const stars = hotelStars(name);
+  const etoiles = hotelStars(name);
   return (
-    <div className="text-center mb-4 mt-2">
-      <div className="flex items-center justify-center gap-3">
-        <span className="h-px w-10" style={{ background: "rgba(198,169,114,.5)" }} />
-        <span className="uppercase tracking-[0.22em] text-[12px]" style={{ color: GOLD_INK }}>{stars ? "★".repeat(stars) : "Hôtel"}</span>
-        <span className="h-px w-10" style={{ background: "rgba(198,169,114,.5)" }} />
-      </div>
-      <h2 className="font-serif font-semibold text-2xl md:text-3xl text-slate-800 mt-1.5">{name}</h2>
-    </div>
+    <h2 className="mb-5 text-[28px] font-bold leading-tight tracking-[-0.025em] text-slate-900">
+      {name}{etoiles ? <span className="ml-2 align-middle text-base tracking-normal" style={{ color: GOLD }} aria-label={`${etoiles} étoiles`}>{"★".repeat(etoiles)}</span> : null}
+    </h2>
   );
 }
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button onClick={onClick} className="px-3.5 h-9 rounded-full text-sm font-medium transition border" style={active ? { background: NAVY, color: "#fff", borderColor: NAVY } : { background: "rgba(255,255,255,.7)", color: "#475569", borderColor: "#e2e8f0" }}>{children}</button>;
+  return <button onClick={onClick} aria-pressed={active} className={`h-11 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[14px] font-semibold text-slate-800 sm:text-[15px] transition active:scale-[.97] ${active ? "bg-white shadow-[0_1px_4px_rgba(0,20,50,.16)]" : ""}`}>{children}</button>;
 }
 function Pill({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-500 border border-slate-200">{children}</span>;
+  return <span className="mr-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-slate-600">{children}</span>;
 }
-function Label({ children }: { children: React.ReactNode }) { return <span className="text-xs font-medium text-slate-500 mb-1.5 block">{children}</span>; }
+function Label({ children }: { children: React.ReactNode }) { return <span className="mb-1.5 block text-[15px] font-semibold text-slate-700">{children}</span>; }
 function FInput({ label, value, onChange, placeholder, type = "text" }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
-  return <label className="block"><Label>{label}</Label><input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="w-full border border-slate-200 rounded-xl px-3 h-11 text-sm bg-white outline-none focus:border-slate-400" /></label>;
+  return <label className="block"><Label>{label}</Label><input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="h-[52px] w-full rounded-2xl border-[1.5px] border-slate-300 bg-white px-4 text-[17px] text-slate-900 outline-none focus:border-slate-900" /></label>;
 }
 /* 🌙 LES NUITS SE CLIQUENT, ELLES NE SE TAPENT PLUS.
  * Deux champs de date pré-remplis sur tout le séjour, au format du navigateur : une
@@ -2114,7 +2061,7 @@ function ChoixNuits({ from, to, debut, fin, bloquees, nuitsMin, onChange }: {
           );
         })}
       </div>
-      <p className="text-xs mt-2" style={{ color: ancre ? GOLD_INK : "#64748b" }}>
+      <p className="text-[14px] mt-2" style={{ color: ancre ? GOLD_INK : "#64748b" }}>
         {ancre
           ? t.pickLastNight
           : <>{t.arrival} <b>{jour(from, { weekday: "short", day: "numeric", month: "long" })}</b> → {t.departure} <b>{jour(to, { weekday: "short", day: "numeric", month: "long" })}</b> · {nb} {nb > 1 ? t.nights : t.night}</>}
@@ -2124,7 +2071,7 @@ function ChoixNuits({ from, to, debut, fin, bloquees, nuitsMin, onChange }: {
 }
 
 function PinInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <input inputMode="numeric" maxLength={4} value={value} onChange={e => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" className="w-full border border-slate-200 rounded-xl px-3 h-11 text-center tracking-[0.4em] font-semibold text-slate-800 bg-white outline-none focus:border-slate-400 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal" />;
+  return <input inputMode="numeric" maxLength={4} value={value} onChange={e => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" className="w-full border border-slate-200 rounded-2xl px-3 h-[52px] text-center text-[17px] tracking-[0.4em] font-semibold text-slate-800 bg-white outline-none focus:border-slate-400 placeholder:text-slate-300 placeholder:font-normal placeholder:tracking-normal" />;
 }
 function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT();
@@ -2134,12 +2081,12 @@ function Stepper({ value, min, max, onChange }: { value: number; min: number; ma
   return <div className="inline-flex items-center rounded-xl border border-slate-200 overflow-hidden"><button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-9 h-10 text-lg text-slate-500">−</button><span className="w-8 text-center font-medium text-slate-800">{value}</span><button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="w-9 h-10 text-lg text-slate-500">+</button></div>;
 }
 function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return <div className="flex items-center justify-between"><span className="text-sm text-slate-500 inline-flex items-center gap-2">{icon}{label}</span><span className="text-sm font-medium text-slate-800">{value}</span></div>;
+  return <div className="flex items-start justify-between gap-4 leading-snug"><span className="flex shrink-0 items-center gap-2 text-[15px] text-slate-600">{icon}{label}</span><span className="text-balance text-right text-[15px] font-semibold text-slate-900">{value}</span></div>;
 }
 function Banner({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm px-4 py-3 mb-5 flex items-center gap-2"><Lock className="w-4 h-4 shrink-0" />{children}</div>;
+  return <div className="rounded-2xl bg-amber-50 text-amber-900 text-[15px] px-4 py-3 mb-5 flex items-center gap-2"><Lock className="w-4 h-4 shrink-0" />{children}</div>;
 }
 function Centered({ title, text }: { title: string; text: string }) {
-  return <main className="min-h-screen flex items-center justify-center px-6 text-center"><div><h1 className="font-serif font-semibold text-2xl text-slate-800">{title}</h1><p className="text-slate-500 mt-2 text-sm">{text}</p></div></main>;
+  return <main className="min-h-screen flex items-center justify-center px-6 text-center"><div className={`${VERRE} max-w-md px-8 py-7`}><h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] text-slate-900">{title}</h1><p className="mt-2 text-[17px] text-slate-700">{text}</p></div></main>;
 }
 
