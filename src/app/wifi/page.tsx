@@ -10,12 +10,14 @@
 
 import React from "react";
 import { Instagram, Facebook } from "lucide-react";
-import { lienReservation } from "@/lib/site";
+import { ETABLISSEMENTS, lienReservation } from "@/lib/site";
+import { AUTOUR_CORNICHE } from "@/components/portail/autour";
 import {
   Portail, Row, TuileLibre,
   type DbTile, type Essentiel, type Lang, type Meteo, type TileConfig, type TextesPortail,
 } from "@/components/portail/Portail";
 
+const CONTACT = ETABLISSEMENTS.find((e) => e.hotel === "corniche")!;
 const HOTEL_ID = "f9d59e56-9a2f-433e-bcf4-f9753f105f32";
 
 // ─────────────────────────────────────────────────────────────
@@ -129,6 +131,8 @@ function cfgVal(config: TileConfig | undefined, lang: Lang, slug: string, key: s
 function tileTitle(tile: DbTile, lang: Lang): string {
   const en = tile.config?.en as Record<string, string> | undefined;
   if (lang === "en" && en?.title) return en.title;
+  // « Check-out » se lit mal pour un client français : Départ, sauf autre nom écrit dans NWH.os.
+  if (lang === "fr" && /^check[- ]?out$/i.test(tile.title.trim())) return "Départ";
   if (tile.title) return tile.title;
   return T[lang].tiles?.[tile.slug]?.title ?? tile.slug;
 }
@@ -268,6 +272,8 @@ export default function WifiPage() {
       accroche={tileTagline}
       contenu={renderContent}
       essentiel={ESSENTIEL}
+      contact={CONTACT}
+      autour={AUTOUR_CORNICHE}
       pied={
         <div className="flex justify-center gap-2 pt-1">
           <a href="https://www.instagram.com/hotels_toulon_mer/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"

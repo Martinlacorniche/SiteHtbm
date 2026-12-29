@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowRight, ChevronRight, Coffee, ConciergeBell, DoorOpen, Info, KeyRound, Luggage, Phone, Star, X,
+  ArrowRight, ChevronRight, Coffee, ConciergeBell, DoorOpen, Info, KeyRound, Luggage, Mail, Phone, Star, X,
   type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "framer-motion";
@@ -34,6 +34,7 @@ import { Jeu } from "@/components/portail/Jeu";
 import { IconeMeteo, IconeMer, tempsDe } from "@/components/portail/Meteo";
 import { NoelHero, useNoelPortail } from "@/components/portail/NoelPortail";
 import { positionDe, zoomDe } from "@/lib/cadragePhoto";
+import type { LigneAutour } from "@/components/portail/autour";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type TileConfig = Record<string, any>;
@@ -71,9 +72,9 @@ const ICONES: Record<string, LucideIcon> = {
   pdj: Coffee, checkin: KeyRound, checkout: DoorOpen, reception: ConciergeBell, urgences: Phone,
 };
 
-const COMMUN: Record<Lang, { fermer: string; jeu: string; etoiles: string; air: string; mer: string }> = {
-  fr: { fermer: "Fermer", jeu: "Le jeu de la valise", etoiles: "étoiles", air: "Air", mer: "Mer" },
-  en: { fermer: "Close", jeu: "The suitcase game", etoiles: "stars", air: "Air", mer: "Sea" },
+const COMMUN: Record<Lang, { fermer: string; jeu: string; etoiles: string; air: string; mer: string; appeler: string; ecrire: string; autour: string }> = {
+  fr: { fermer: "Fermer", jeu: "Le jeu de la valise", etoiles: "étoiles", air: "Air", mer: "Mer", appeler: "Appeler", ecrire: "Écrire à l’hôtel", autour: "Autour de vous" },
+  en: { fermer: "Close", jeu: "The suitcase game", etoiles: "stars", air: "Air", mer: "Sea", appeler: "Call", ecrire: "Email the hotel", autour: "Around you" },
 };
 
 /** Le style d'une photo recadrée. ⚠️ Le zoom tourne autour du POINT CHOISI dans
@@ -88,6 +89,7 @@ function cadrageDe(tile: DbTile): React.CSSProperties {
 
 export function Portail({
   hotelId, nom, etoiles, textes, defaut, degrades, hrefs, titre, accroche, contenu, essentiel, concept, pied,
+  contact, autour, accueil, garder,
 }: {
   hotelId: string;
   nom: string;
@@ -103,8 +105,15 @@ export function Portail({
   contenu: (tile: DbTile, lang: Lang, meteo: Meteo) => React.ReactNode;
   /** Les tuiles du bloc du haut, DANS L'ORDRE d'affichage : slug → sa ligne. */
   essentiel: Record<string, (tile: DbTile, lang: Lang) => Essentiel>;
-  concept?: Record<Lang, { titre: string; texte: string }>;
+  /** Une phrase, en bas : comment la maison est tenue. */
+  concept?: Record<Lang, string>;
   pied?: React.ReactNode;
+  contact: { telephone: string; email: string };
+  autour: LigneAutour[];
+  /** Le titre et sa ligne, quand ce n'est pas « Bonjour » (la villa). */
+  accueil?: Record<Lang, { titre: string; sous: string }>;
+  /** Les seules tuiles à montrer (la villa) ; absent = toutes. */
+  garder?: string[];
 }) {
   const reduced = useReducedMotion();
   const [lang, setLang] = useState<Lang>("fr");
@@ -112,6 +121,7 @@ export function Portail({
   const [pret, setPret] = useState(false);
   const [annonce, setAnnonce] = useState<DbTile | null>(null);
   const [ouverte, setOuverte] = useState<DbTile | null>(null);
+  const [liste, setListe] = useState<LigneAutour | null>(null);
   const [meteo, setMeteo] = useState<Meteo>({ air: null, sea: null, code: null });
   const [moment, setMoment] = useState<Moment>("jour");
   /* ⛔ Rien du jeu ne se charge tant qu'on ne l'ouvre pas. */
@@ -151,7 +161,9 @@ export function Portail({
   const lignes = Object.keys(essentiel)
     .map((slug) => tiles.find((x) => x.slug === slug))
     .filter((x): x is DbTile => !!x);
-  const cartes = tiles.filter((x) => !essentiel[x.slug]);
+  /* Les urgences sont le bouton « Appeler » : le numéro réglé dans NWH.os, s'il y en a un. */
+  const cartes = tiles.filter((x) => !essentiel[x.slug] && x.slug !== "urgences" && (!garder || garder.includes(x.slug)));
+  const telephone = String(tiles.find((x) => x.slug === "urgences")?.config?.telephone ?? "").trim() || contact.telephone;
 
   return (
     <div data-portail data-moment={moment} data-noel={noel ? "oui" : undefined}
@@ -182,10 +194,10 @@ export function Portail({
               reste trois nuits et ouvre cette page dix fois : « Bonsoir » est
               juste à chaque fois. */}
           <h1 className="mt-9 font-serif text-[2.9rem] font-semibold leading-none tracking-tight md:mt-14 md:text-[4.2rem]">
-            {salutDe(moment, lang === "en")}
+            {accueil ? accueil[lang].titre : salutDe(moment, lang === "en")}
           </h1>
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14px] text-white/80 md:text-[15px]">
-            <span>{t.location}</span>
+            <span>{accueil ? accueil[lang].sous : t.location}</span>
             {/* La météo, dessinée : la seule donnée vivante de la page, celle
                 qu'on regarde pour savoir si on sort. */}
             {meteo.air !== null && (
@@ -207,7 +219,8 @@ export function Portail({
       <main className="relative mx-auto -mt-9 grid w-full max-w-6xl gap-6 px-4 pb-12 md:-mt-12 md:px-10 lg:grid-cols-[23rem_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-8">
 
         {/* ── L'ESSENTIEL ── */}
-        <section className="overflow-hidden rounded-3xl bg-white shadow-[0_10px_40px_-12px_rgba(1,58,92,0.28)] ring-1 ring-slate-900/5 lg:col-start-1">
+        <div className="flex flex-col gap-3 lg:col-start-1">
+        <section className="overflow-hidden rounded-3xl bg-white shadow-[0_10px_40px_-12px_rgba(1,58,92,0.28)] ring-1 ring-slate-900/5">
           {!pret
             ? Array.from({ length: Object.keys(essentiel).length }).map((_, i) => (
                 <div key={i} className="flex h-[68px] items-center gap-3.5 border-t border-slate-100 px-4 first:border-t-0">
@@ -234,6 +247,21 @@ export function Portail({
                 );
               })}
         </section>
+
+        {/* ── JOINDRE L'HÔTEL ── le numéro est écrit : il se lit aussi depuis un ordinateur. */}
+        <a href={`tel:${telephone.replace(/[^+\d]/g, "")}`}
+          className="mt-1 flex min-h-[68px] items-center justify-center gap-3.5 rounded-2xl bg-navy px-5 text-white transition hover:bg-navy-deep hover:text-white active:scale-[0.98]">
+          <Phone size={22} strokeWidth={1.75} aria-hidden />
+          <span className="text-left">
+            <span className="block text-[15px] font-semibold leading-tight">{c.appeler}</span>
+            <span className={`block text-[20px] font-semibold leading-tight tabular-nums ${pret ? "" : "opacity-0"}`}>{telephone}</span>
+          </span>
+        </a>
+        <a href={`mailto:${contact.email}`}
+          className="flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-navy/[0.09] px-5 text-[17px] font-semibold text-navy transition hover:bg-navy/[0.14] active:scale-[0.98]">
+          <Mail size={20} strokeWidth={1.75} aria-hidden /> {c.ecrire}
+        </a>
+        </div>
 
         {/* ── LES CARTES ── */}
         <div className="flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-[4.5rem]">
@@ -274,23 +302,44 @@ export function Portail({
               ))}
         </section>
 
-        {/* Le mot de la maison : APRÈS ce qu'on est venu chercher, pas avant. */}
-        {concept && (
-          <section className="px-1 pt-1 md:max-w-2xl">
-            <div className="mb-3 h-px w-8 bg-gold" />
-            <h2 className="font-serif text-[1.35rem] font-semibold leading-snug text-navy-deep">{concept[lang].titre}</h2>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600">{concept[lang].texte}</p>
-          </section>
-        )}
+        {/* ── AUTOUR DE VOUS ── */}
+        <section>
+          <h2 className="mb-3 px-1 font-serif text-[1.5rem] font-semibold leading-snug text-navy-deep">{c.autour}</h2>
+          <div className="overflow-hidden rounded-3xl bg-white shadow-[0_1px_2px_rgba(1,58,92,0.06)] ring-1 ring-slate-900/[0.06]">
+            {autour.map((l) => {
+              const Icone = l.icone;
+              const classe = "group flex min-h-[68px] w-full items-center gap-3.5 border-t border-slate-100 px-4 py-3 text-left transition-colors first:border-t-0 hover:bg-slate-50 active:bg-slate-100";
+              const dedans = (
+                <>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-navy/[0.07] text-navy">
+                    <Icone size={18} strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] text-slate-500">{l.titre[lang]}</span>
+                    <span className="block text-[16px] font-semibold leading-snug text-slate-900">{l.valeur[lang]}</span>
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </>
+              );
+              if (!l.lien) return <button key={l.cle} type="button" onClick={() => setListe(l)} aria-haspopup="dialog" className={classe}>{dedans}</button>;
+              const appel = l.lien.startsWith("tel:");
+              return <a key={l.cle} href={l.lien} {...(appel ? {} : { target: "_blank", rel: "noopener noreferrer" })} className={classe}>{dedans}</a>;
+            })}
+          </div>
+        </section>
+
+        {concept && <p className="px-3 text-center text-[15px] leading-relaxed text-slate-600">{concept[lang]}</p>}
         </div>
 
-        {/* ── LA SUITE : réserver, le jeu ── */}
+        {/* ── LA SUITE : réserver (discret : on est déjà là), le jeu ── */}
         <section className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
 
-          <a href={t.bookUrl} target="_blank" rel="noopener noreferrer"
-            className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-navy px-5 text-[15px] font-semibold text-white transition hover:bg-navy-deep hover:text-white active:scale-[0.98]">
-            {t.book} <ArrowRight size={15} aria-hidden />
-          </a>
+          {!accueil && (
+            <a href={t.bookUrl} target="_blank" rel="noopener noreferrer"
+              className="mx-auto flex min-h-11 items-center px-4 text-[15px] text-slate-600 underline underline-offset-4 hover:text-navy">
+              {t.book}
+            </a>
+          )}
 
           {pied}
 
@@ -317,6 +366,19 @@ export function Portail({
                 {t.voirPage} <ArrowRight size={14} aria-hidden />
               </Link>
             )}
+          </Feuille>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {liste && (
+          <Feuille key={liste.cle} titre={liste.titre[lang]} accroche="" fermer={c.fermer} image={null} cadrage={{}} onFermer={() => setListe(null)}>
+            {(liste.choix ?? []).map((x) => (
+              <a key={x.nom} href={x.lien} target="_blank" rel="noopener noreferrer"
+                className="group flex min-h-14 items-center justify-between gap-3 border-t border-slate-100 text-[17px] font-semibold text-navy first:border-t-0 hover:text-azure">
+                {x.nom} <ChevronRight size={18} className="text-slate-300" aria-hidden />
+              </a>
+            ))}
           </Feuille>
         )}
       </AnimatePresence>
