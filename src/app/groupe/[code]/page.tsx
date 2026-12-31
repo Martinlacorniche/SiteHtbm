@@ -52,6 +52,8 @@ interface Room {
   // Tarif du petit-déjeuner pour l'hôtel de cette chambre (par personne et par
   // nuit), ou null s'il n'est pas proposé ici.
   pdjPrix?: number | null;
+  // Compris dans le prix de la chambre : rien à choisir (dit par NWH).
+  pdjCompris?: boolean;
   // Taxe de séjour de l'hôtel de cette chambre (par personne et par nuit).
   // null → repli sur le montant du groupe, puis sur le barème par défaut.
   taxeMontant?: number | null;
@@ -1437,6 +1439,7 @@ function BookingForm({ code, groupe, rooms, initRange, picks, onClose, onDone, o
                   ))}
                 </div>
               )}
+              {r.pdjCompris && <p className="mt-2.5 text-[13px] font-medium text-slate-600">{t.breakfastIncluded}</p>}
               {/* Petit-déjeuner : une case par NUIT, parce qu'on ne le prend pas
                   forcément tous les matins. La nuit du 25 vaut le petit-déjeuner du
                   matin du 26 — d'où le libellé en date de service. */}

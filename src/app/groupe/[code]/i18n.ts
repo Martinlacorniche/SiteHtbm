@@ -34,7 +34,7 @@ export type Dict = {
   firstName: string; lastName: string; email: string; emailOptional: string;
   phone: string; arrival: string; departure: string; yourRooms: string;
   persons: string; perPerson: string; oneBed: string; twoBeds: string; breakfast: string;
-  breakfastFree: string; allMornings: string; removeAll: string;
+  breakfastFree: string; breakfastIncluded: string; allMornings: string; removeAll: string;
   morning: string; mornings: string; ofWhichBreakfast: string;
   pinCreate: string; pinOptional: string; pinConfirm: string;
   pinHintRequired: string; pinHintOptional: string;
@@ -84,7 +84,7 @@ export const T: Record<Lang, Dict> = {
     firstName: "Prénom", lastName: "Nom *", email: "Email *", emailOptional: "Email (facultatif)",
     phone: "Téléphone", arrival: "Arrivée", departure: "Départ", yourRooms: "Vos chambres",
     persons: "Personnes", perPerson: "par personne", oneBed: "1 grand lit", twoBeds: "2 lits séparés",
-    breakfast: "Petit-déjeuner", breakfastFree: "offert",
+    breakfast: "Petit-déjeuner", breakfastFree: "offert", breakfastIncluded: "Petit-déjeuner compris",
     allMornings: "Tous les matins", removeAll: "Tout retirer",
     morning: "matin", mornings: "matins", ofWhichBreakfast: "dont petit-déjeuner",
     pinCreate: "Créez un code à 4 chiffres", pinOptional: "Code à 4 chiffres (facultatif)",
@@ -144,7 +144,7 @@ export const T: Record<Lang, Dict> = {
     firstName: "First name", lastName: "Last name *", email: "Email *", emailOptional: "Email (optional)",
     phone: "Phone", arrival: "Arrival", departure: "Departure", yourRooms: "Your rooms",
     persons: "Guests", perPerson: "per person", oneBed: "1 double bed", twoBeds: "2 single beds",
-    breakfast: "Breakfast", breakfastFree: "complimentary",
+    breakfast: "Breakfast", breakfastFree: "complimentary", breakfastIncluded: "Breakfast included",
     allMornings: "Every morning", removeAll: "Remove all",
     morning: "morning", mornings: "mornings", ofWhichBreakfast: "including breakfast",
     pinCreate: "Create a 4-digit code", pinOptional: "4-digit code (optional)",
@@ -204,7 +204,7 @@ export const T: Record<Lang, Dict> = {
     firstName: "Nombre", lastName: "Apellidos *", email: "Correo *", emailOptional: "Correo (opcional)",
     phone: "Teléfono", arrival: "Llegada", departure: "Salida", yourRooms: "Sus habitaciones",
     persons: "Personas", perPerson: "por persona", oneBed: "1 cama grande", twoBeds: "2 camas separadas",
-    breakfast: "Desayuno", breakfastFree: "cortesía",
+    breakfast: "Desayuno", breakfastFree: "cortesía", breakfastIncluded: "Desayuno incluido",
     allMornings: "Todas las mañanas", removeAll: "Quitar todo",
     morning: "mañana", mornings: "mañanas", ofWhichBreakfast: "desayuno incluido",
     pinCreate: "Cree un código de 4 cifras", pinOptional: "Código de 4 cifras (opcional)",
