@@ -474,3 +474,12 @@
 @media (prefers-reduced-motion: reduce) {
   .noel-portail-flocon { display: none }
 }
+
+/* ── Le menu du jour : le plat touché vole de sa ligne jusqu'à l'assiette ── */
+.assiette-vol { animation: assiette-vol 520ms cubic-bezier(.45, 0, .25, 1) both; }
+.assiette-arc { animation: assiette-arc 520ms ease-in-out both; }
+.assiette-pose { transform-origin: 50px 50px; animation: assiette-pose 260ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes assiette-vol { from { transform: translate(var(--dx), var(--dy)) scale(.35); } to { transform: none; } }
+@keyframes assiette-arc { 0%, 100% { transform: none; } 45% { transform: translateY(-46px) rotate(-14deg) scale(1.12); } }
+@keyframes assiette-pose { from { transform: scale(1.12); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .assiette-vol, .assiette-arc, .assiette-pose { animation-duration: 1ms; } }
