@@ -1,415 +1,228 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { Carte, PiedSousPage, SousPage, TitreCarte, useLangPortail } from "@/components/portail/SousPage";
+// LE MENU DU JOUR DE LA CORNICHE (Martin, 01/01/2027 : « cette page aussi elle a vieilli »).
+//
+// 🔑 LES PRIX D'ABORD, PUIS ON COMPOSE AU DOIGT. Ils étaient tout en bas, et l'assiette dessinée montrait qu'il
+// fallait choisir sans laisser choisir. Ici on touche une base, un accompagnement, un dessert : le total suit en
+// bas de l'écran, avec le bouton qui appelle la réception. Rien ne s'envoie : la commande se passe de vive voix.
+//
+// ⛔ UNE LECTURE RATÉE SE DIT. Elle affichait « Aucun menu publié » : le client croyait la cuisine fermée.
 
-type MenuItem = {
-  id: string;
-  categorie: "base" | "garniture" | "dessert";
-  nom: string;
-  nom_en: string | null;
-  actif: boolean;
-  ordre: number;
-};
+import React, { useCallback, useEffect, useState } from "react";
+import { Check, Phone } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { ETABLISSEMENTS } from "@/lib/site";
+import { Carte, PiedSousPage, SousPage, useLangPortail } from "@/components/portail/SousPage";
+
+const HOTEL_ID = "f9d59e56-9a2f-433e-bcf4-f9753f105f32";
+const CONTACT = ETABLISSEMENTS.find((e) => e.hotel === "corniche")!;
+
+type Categorie = "base" | "garniture" | "dessert";
+type MenuItem = { id: string; categorie: Categorie; nom: string; nom_en: string | null };
+type Prix = { plat: string | null; dessert: string | null; menu: string | null };
 
 const T = {
   fr: {
     back: "Retour",
     hotel: "Best Western Plus La Corniche",
     title: "Menu du jour",
-    empty: "Aucun menu publié pour aujourd'hui.",
-    plat: "Plat du jour",
-    chooseBase: "Votre base",
-    withSide: "accompagné de",
-    sideOnly: "Votre accompagnement",
-    sideWith: "Votre accompagnement",
-    or: "ou",
-    compose: "Composez votre assiette",
-    desserts: "Desserts",
-    prices: "Tarifs",
-    platAlone: "Plat seul",
-    dessertAlone: "Dessert",
-    fullMenu: "Menu complet",
-    note: "Commande à passer avant 19h à la réception.",
+    empty: "Pas de menu aujourd’hui.",
+    panne: "Le menu ne s’affiche pas",
+    panneTexte: "Réessayez, ou appelez la réception : elle vous le lira.",
+    retry: "Réessayer",
+    plat: "Plat",
+    dessert: "Dessert",
+    menu: "Plat + dessert",
+    base: "La base",
+    garniture: "L’accompagnement",
+    platSeul: "Le plat",
+    desserts: "Le dessert",
+    note: "À commander avant 19 h à la réception.",
+    appeler: "Appeler",
+    appelerLong: "Appeler la réception",
     cta_title: "Ça vous dit ?",
-    cta_desc: "Passez à la réception — on s'occupe du reste.",
-    cta_home: "Retour à l'accueil",
+    cta_desc: "Passez à la réception, on s’occupe du reste.",
+    cta_home: "Retour à l’accueil",
     dateLocale: "fr-FR",
   },
   en: {
     back: "Back",
     hotel: "Best Western Plus La Corniche",
-    title: "Daily menu",
-    empty: "No menu published for today.",
-    plat: "Main course",
-    chooseBase: "Your base",
-    withSide: "served with",
-    sideOnly: "Your topping",
-    sideWith: "Your topping",
-    or: "or",
-    compose: "Build your plate",
-    desserts: "Desserts",
-    prices: "Prices",
-    platAlone: "Main only",
-    dessertAlone: "Dessert",
-    fullMenu: "Full menu",
-    note: "Order before 7 PM at the front desk.",
+    title: "Today’s menu",
+    empty: "No menu today.",
+    panne: "The menu won’t load",
+    panneTexte: "Try again, or call the front desk and we’ll read it to you.",
+    retry: "Try again",
+    plat: "Main",
+    dessert: "Dessert",
+    menu: "Main + dessert",
+    base: "The base",
+    garniture: "The topping",
+    platSeul: "The main",
+    desserts: "The dessert",
+    note: "Order before 7 pm at the front desk.",
+    appeler: "Call",
+    appelerLong: "Call the front desk",
     cta_title: "Tempted?",
-    cta_desc: "Come to the front desk — we'll handle the rest.",
+    cta_desc: "Come to the front desk, we’ll handle the rest.",
     cta_home: "Back to home",
-    dateLocale: "en-US",
+    dateLocale: "en-GB",
   },
 } as const;
 
+const nombre = (p: string | null) => {
+  const n = Number(String(p ?? "").replace("€", "").replace(",", ".").trim());
+  return p && Number.isFinite(n) && n > 0 ? n : null;
+};
+
 export default function MenuPage() {
   const [lang, setLang] = useLangPortail();
+  const t = T[lang];
   /* ⚠️ La date se lit APRÈS le montage : la page est pré-rendue. */
   const [jour, setJour] = useState<Date | null>(null);
-  const [bases, setBases] = useState<MenuItem[]>([]);
-  const [garnitures, setGarnitures] = useState<MenuItem[]>([]);
-  const [desserts, setDesserts] = useState<MenuItem[]>([]);
-  const [prixPlat, setPrixPlat] = useState<string | null>(null);
-  const [prixDessert, setPrixDessert] = useState<string | null>(null);
-  const [prixMenu, setPrixMenu] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const t = T[lang];
+  const [etat, setEtat] = useState<"charge" | "pret" | "panne">("charge");
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [prix, setPrix] = useState<Prix>({ plat: null, dessert: null, menu: null });
+  const [telephone, setTelephone] = useState(CONTACT.telephone);
+  const [choix, setChoix] = useState<Partial<Record<Categorie, string>>>({});
+
+  const lire = useCallback(async () => {
+    try {
+      const [menu, tuiles] = await Promise.all([
+        supabase.from("wifi_menu").select("id, categorie, nom, nom_en").eq("hotel_id", HOTEL_ID).eq("actif", true).order("ordre").order("nom"),
+        supabase.from("wifi_tiles").select("slug, config").eq("hotel_id", HOTEL_ID).in("slug", ["menu", "urgences"]),
+      ]);
+      if (menu.error) throw menu.error;
+      setItems((menu.data ?? []) as MenuItem[]);
+      const de = (slug: string) => tuiles.data?.find((x) => x.slug === slug)?.config;
+      const m = de("menu");
+      setPrix({ plat: m?.prix_plat ?? null, dessert: m?.prix_dessert ?? null, menu: m?.prix_menu ?? null });
+      setTelephone(String(de("urgences")?.telephone ?? "").trim() || CONTACT.telephone);
+      setEtat("pret");
+    } catch {
+      setEtat("panne");
+    }
+  }, []);
 
   useEffect(() => {
     setJour(new Date());
-    Promise.all([
-      supabase.from("wifi_menu").select("*").eq("hotel_id", "f9d59e56-9a2f-433e-bcf4-f9753f105f32").eq("actif", true).order("ordre"),
-      supabase.from("wifi_tiles").select("config").eq("slug", "menu").eq("hotel_id", "f9d59e56-9a2f-433e-bcf4-f9753f105f32").single(),
-    ]).then(([{ data: items }, { data: tile }]) => {
-      if (items) {
-        setBases(items.filter((i: MenuItem) => i.categorie === "base"));
-        setGarnitures(items.filter((i: MenuItem) => i.categorie === "garniture"));
-        setDesserts(items.filter((i: MenuItem) => i.categorie === "dessert"));
-      }
-      if (tile?.config) {
-        setPrixPlat(tile.config.prix_plat ?? null);
-        setPrixDessert(tile.config.prix_dessert ?? null);
-        setPrixMenu(tile.config.prix_menu ?? null);
-      }
-      setLoading(false);
-    });
-  }, []);
+    void lire();
+  }, [lire]);
 
+  const de = (c: Categorie) => items.filter((i) => i.categorie === c);
+  const bases = de("base"), garnitures = de("garniture"), desserts = de("dessert");
   const nom = (i: MenuItem) => (lang === "en" && i.nom_en) || i.nom;
-  const hasPlat = bases.length > 0 || garnitures.length > 0;
+  const montant = (n: number) => {
+    const s = n.toLocaleString(t.dateLocale, { minimumFractionDigits: n % 1 ? 2 : 0 });
+    return lang === "en" ? `€${s}` : `${s} €`;
+  };
 
-  const LIGNE = "py-3 text-center text-[15px] text-slate-800";
+  /* Retoucher son choix l'enlève : on peut ne vouloir qu'un dessert. */
+  const choisir = (i: MenuItem) => setChoix((c) => ({ ...c, [i.categorie]: c[i.categorie] === i.id ? undefined : i.id }));
+  const pris = [...bases, ...garnitures, ...desserts].filter((i) => choix[i.categorie] === i.id);
+  const avecPlat = pris.some((i) => i.categorie !== "dessert");
+  const avecDessert = pris.some((i) => i.categorie === "dessert");
+  const p = { plat: nombre(prix.plat), dessert: nombre(prix.dessert), menu: nombre(prix.menu) };
+  const total = avecPlat && avecDessert ? p.menu ?? (p.plat && p.dessert ? p.plat + p.dessert : null)
+    : avecPlat ? p.plat : avecDessert ? p.dessert : null;
+  const tel = `tel:${telephone.replace(/[^+\d]/g, "")}`;
+
+  const tarifs = [
+    { cle: "plat", nom: t.plat, prix: p.plat, actif: avecPlat && !avecDessert },
+    { cle: "dessert", nom: t.dessert, prix: p.dessert, actif: avecDessert && !avecPlat },
+    { cle: "menu", nom: t.menu, prix: p.menu, actif: avecPlat && avecDessert },
+  ].filter((x) => x.prix !== null);
+
+  const liste = (titre: string, lignes: MenuItem[]) => lignes.length > 0 && (
+    <section role="group" aria-label={titre}>
+      <h2 className="mb-2.5 px-1 font-serif text-[1.5rem] font-semibold leading-snug text-navy-deep">{titre}</h2>
+      <Carte>
+        {lignes.map((i) => {
+          const oui = choix[i.categorie] === i.id;
+          return (
+            <button key={i.id} type="button" aria-pressed={oui} onClick={() => choisir(i)}
+              className={`flex min-h-16 w-full items-center gap-4 border-t border-slate-100 px-5 py-3.5 text-left transition-colors first:border-t-0 ${oui ? "bg-navy/[0.06]" : "active:bg-slate-100 [@media(hover:hover)]:hover:bg-slate-50"}`}>
+              <span className={`min-w-0 flex-1 text-[17px] leading-snug ${oui ? "font-semibold text-navy-deep" : "font-medium text-slate-800"}`}>{nom(i)}</span>
+              <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors ${oui ? "bg-navy text-white" : "bg-slate-100 text-transparent"}`}>
+                <Check size={14} strokeWidth={3} />
+              </span>
+            </button>
+          );
+        })}
+      </Carte>
+    </section>
+  );
 
   return (
     <SousPage retour="/wifi" retourTexte={t.back} hotel={t.hotel} titre={t.title} large
       sousTitre={jour ? jour.toLocaleDateString(t.dateLocale, { weekday: "long", day: "numeric", month: "long" }) : undefined}
       lang={lang} onLang={setLang}>
-      {loading ? (
-        <div className="flex flex-col gap-4 md:flex-row">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-32 animate-pulse rounded-3xl bg-white ring-1 ring-slate-900/[0.06] md:flex-1" />
-          ))}
-        </div>
-      ) : !hasPlat && desserts.length === 0 ? (
+      {etat === "charge" ? (
+        <>
+          <div className="h-[92px] animate-pulse rounded-3xl bg-white ring-1 ring-slate-900/[0.06]" />
+          <div className="mt-10 h-32 animate-pulse rounded-3xl bg-white ring-1 ring-slate-900/[0.06]" />
+          <div className="mt-10 h-64 animate-pulse rounded-3xl bg-white ring-1 ring-slate-900/[0.06]" />
+        </>
+      ) : etat === "panne" ? (
         <Carte className="p-7 text-center">
-          <p className="text-[15px] text-slate-600">{t.empty}</p>
-        </Carte>
-      ) : (
-        <div className="flex flex-col gap-4">
-
-          <div className="flex flex-col gap-4 md:flex-row md:items-start">
-
-          {hasPlat && (
-            <Carte className="md:flex-[2]">
-              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.plat}</TitreCarte></div>
-
-              {/* 🔑 L'ASSIETTE QUI SE COMPOSE. Deux colonnes et un « + » ne
-                  disaient pas ce qu'il fallait faire : l'écran listait des
-                  plats, le client lisait une carte. Ici l'assiette se
-                  remplit sous ses yeux — la base se pose, puis
-                  l'accompagnement — et « j'en prends un de chaque » se
-                  comprend sans lire une ligne. */}
-              {bases.length > 0 && garnitures.length > 0 && (
-                <Composition legende={t.compose} />
-              )}
-
-              <div className="flex flex-col md:flex-row md:items-stretch">
-
-                {bases.length > 0 && (
-                  <div className="py-2 md:flex-1 md:self-start">
-                    <Colonne n={1} titre={t.chooseBase} quoi="base" />
-                    <ul className="px-5">
-                      {bases.map((item, idx) => (
-                        <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {bases.length > 0 && garnitures.length > 0 && (
-                  <>
-                    <div className="flex items-center gap-3 px-5 py-1 md:hidden">
-                      <div className="h-px flex-1 bg-slate-100" />
-                      <span className="text-xl font-light text-slate-400">+</span>
-                      <div className="h-px flex-1 bg-slate-100" />
-                    </div>
-                    {/* ⚠️ LE « + » SE CALE EN HAUT. Centré sur la hauteur de
-                        la rangée, il descendait au milieu du vide laissé par
-                        la colonne la plus courte — et ne reliait plus rien. */}
-                    <div className="hidden flex-col items-center self-start px-3 pt-[62px] md:flex">
-                      <span className="text-3xl font-light text-slate-400">+</span>
-                    </div>
-                  </>
-                )}
-
-                {garnitures.length > 0 && (
-                  <div className="py-2 md:flex-1 md:self-start">
-                    <Colonne n={bases.length === 0 ? 1 : 2}
-                      titre={bases.length === 0 ? t.sideOnly : t.sideWith} quoi="accomp" />
-                    <ul className="px-5 pb-2">
-                      {garnitures.map((item, idx) => (
-                        <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </Carte>
-          )}
-
-          {desserts.length > 0 && (
-            <Carte className="md:flex-1">
-              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.desserts}</TitreCarte></div>
-              <ul className="px-5 py-1">
-                {desserts.map((item, idx) => (
-                  <li key={item.id} className={`${LIGNE} ${idx > 0 ? "border-t border-slate-100" : ""}`}>{nom(item)}</li>
-                ))}
-              </ul>
-            </Carte>
-          )}
-
+          <div role="alert">
+            <p className="text-[18px] font-semibold text-navy-deep">{t.panne}</p>
+            <p className="mt-1.5 text-[15px] text-slate-600">{t.panneTexte}</p>
           </div>
-
-          {(prixPlat || prixDessert || prixMenu) && (
-            <Carte>
-              <div className="border-b border-slate-100 px-4 py-3.5 text-center"><TitreCarte>{t.prices}</TitreCarte></div>
-              <div className="divide-y divide-slate-100 md:flex md:divide-x md:divide-y-0">
-                {prixPlat && <PrixRow label={t.platAlone} prix={prixPlat} />}
-                {prixDessert && <PrixRow label={t.dessertAlone} prix={prixDessert} />}
-                {prixMenu && <PrixRow label={t.fullMenu} prix={prixMenu} highlight />}
+          <div className="mx-auto mt-5 flex max-w-sm flex-col gap-2.5">
+            <button type="button" onClick={() => { setEtat("charge"); void lire(); }}
+              className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-semibold text-white transition hover:bg-navy-deep active:scale-[0.98]">{t.retry}</button>
+            <a href={tel} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy/[0.09] px-6 text-[15px] font-semibold text-navy transition hover:bg-navy/[0.14] active:scale-[0.98]">
+              <Phone size={17} aria-hidden /> {t.appelerLong}
+            </a>
+          </div>
+        </Carte>
+      ) : items.length === 0 ? (
+        <Carte className="p-7 text-center"><p className="text-[16px] text-slate-600">{t.empty}</p></Carte>
+      ) : (
+        <>
+          <Carte className="px-2 py-5">
+            {tarifs.length > 0 && (
+              <div className="flex">
+                {tarifs.map((x) => (
+                  <div key={x.cle} className="flex-1 px-1 text-center">
+                    <p className="text-[26px] font-semibold leading-none tabular-nums text-navy-deep">{montant(x.prix!)}</p>
+                    <p className={`mt-2 text-[13px] leading-tight ${x.actif ? "font-semibold text-navy" : "text-slate-600"}`}>{x.nom}</p>
+                  </div>
+                ))}
               </div>
-            </Carte>
-          )}
+            )}
+            <p className={`px-3 text-center text-[14px] text-slate-600 ${tarifs.length > 0 ? "mt-4" : ""}`}>{t.note}</p>
+          </Carte>
 
-        </div>
+          <div className="mt-4 grid gap-7 md:grid-cols-2 md:items-start md:gap-x-5">
+            <div className="flex flex-col gap-7">
+              {liste(garnitures.length > 0 ? t.base : t.platSeul, bases)}
+              <div className="hidden md:block">{liste(t.desserts, desserts)}</div>
+            </div>
+            {liste(bases.length > 0 ? t.garniture : t.platSeul, garnitures)}
+            <div className="md:hidden">{liste(t.desserts, desserts)}</div>
+          </div>
+        </>
       )}
 
-      <p className="px-2 text-center text-[13.5px] text-slate-600">{t.note}</p>
+      {etat === "pret" && <PiedSousPage titre={t.cta_title} texte={t.cta_desc} lien={t.cta_home} retour="/wifi" />}
 
-      <PiedSousPage titre={t.cta_title} texte={t.cta_desc} lien={t.cta_home} retour="/wifi" />
-    </SousPage>
-  );
-}
-
-function PrixRow({ label, prix, highlight }: { label: string; prix: string; highlight?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between px-5 py-3.5 text-[15px] md:flex-1 md:flex-col md:gap-1 md:py-4 md:text-center ${highlight ? "bg-gold/[0.08]" : ""}`}>
-      <span className={highlight ? "font-semibold text-slate-900" : "text-slate-600"}>{label}</span>
-      <span className={`font-semibold tabular-nums ${highlight ? "text-gold-ink" : "text-slate-900"}`}>
-        {prix.includes("€") ? prix : `${prix} €`}
-      </span>
-    </div>
-  );
-}
-
-/* ── LES DEUX DESSINS ──────────────────────────────────────────────────────
- *
- * 🔑 LE MÊME DESSIN AUX TROIS ENDROITS. Il identifie la colonne, il fait le
- * trajet, il se pose dans l'assiette. C'est cette répétition — et elle seule —
- * qui dit « ce que tu choisis ici atterrit là ». Trois dessins différents pour
- * la même chose auraient demandé une légende. */
-export function DessinBase({ t = 1 }: { t?: number }) {
-  return (
-    <svg viewBox="0 0 30 16" width={30 * t} height={16 * t} aria-hidden>
-      <path d="M3,8 q6,-7 13,-2 q6,4 11,-1" fill="none" stroke="#C6A972" strokeWidth="3"
-        strokeLinecap="round" opacity="0.9" />
-      <path d="M3,13 q6,-6 13,-1 q6,4 11,-2" fill="none" stroke="#C6A972" strokeWidth="3"
-        strokeLinecap="round" opacity="0.65" />
-    </svg>
-  );
-}
-
-export function DessinAccomp({ t = 1 }: { t?: number }) {
-  return (
-    <svg viewBox="0 0 26 16" width={26 * t} height={16 * t} aria-hidden>
-      <path d="M2,6 q10,-5 18,2 q4,6 -4,8 q-11,2 -15,-4 q-2,-4 1,-6 Z" fill="#1f2937" opacity="0.72" />
-      <path d="M8,9 q5,-2 8,1" fill="none" stroke="#ffffff" strokeWidth="1.2"
-        strokeLinecap="round" opacity="0.35" />
-    </svg>
-  );
-}
-
-/* ── LA COLONNE, ET SON NUMÉRO ─────────────────────────────────────────────
- *
- * ⚠️ LE NUMÉRO FAIT PLUS QUE DÉCORER. Deux colonnes côte à côte se lisent comme
- * une alternative — l'une OU l'autre. Numérotées, elles se lisent comme une
- * suite : d'abord ceci, ensuite cela. C'est le même dessin et ce n'est plus le
- * même sens. */
-function Colonne({ n, titre, quoi }: { n: number; titre: string; quoi?: 'base' | 'accomp' }) {
-  return (
-    /* ⛔ PLUS DE « UN AU CHOIX ». Le numéro, l'assiette qui se remplit d'une
-       pièce de chaque et le « + » entre les colonnes le disent trois fois :
-       l'écrire une quatrième, c'était ne faire confiance à aucune des trois. */
-    <div className="px-4 pt-2 pb-3 text-center">
-      <div className="flex items-center justify-center gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold/15 text-[11px] font-semibold text-gold-ink">{n}</span>
-        <span className="text-[11px] font-medium uppercase tracking-widest text-slate-600">
-          {titre}
-        </span>
-        {/* Le dessin, à la source du trajet. `data-source` est ce que mesure le
-            script pour savoir d'où partir. */}
-        {quoi ? (
-          <span data-source={quoi} className="inline-flex shrink-0 items-center">
-            {quoi === 'base' ? <DessinBase t={0.85} /> : <DessinAccomp t={0.85} />}
-          </span>
-        ) : null}
+      {/* La place de la barre, toujours réservée : rien ne bouge quand elle arrive. */}
+      <div className="h-20" aria-hidden />
+      <div inert={pris.length === 0}
+        className={`fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition duration-200 ease-out motion-reduce:transition-none ${pris.length > 0 ? "translate-y-0 opacity-100" : "translate-y-full opacity-0"}`}>
+        <div className="mx-auto flex max-w-2xl items-center gap-3 rounded-3xl bg-navy-deep py-3 pl-5 pr-3 text-white shadow-[0_12px_32px_-8px_rgba(1,58,92,0.55)]">
+          <div className="min-w-0 flex-1" aria-live="polite">
+            {total !== null && <p className="text-[20px] font-semibold leading-tight tabular-nums">{montant(total)}</p>}
+            <p className="line-clamp-2 text-[13.5px] leading-snug text-white/85">{pris.map(nom).join(", ")}</p>
+          </div>
+          <a href={tel} aria-label={t.appelerLong}
+            className="flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-navy transition hover:text-navy active:scale-[0.97]">
+            <Phone size={17} aria-hidden /> {t.appeler}
+          </a>
+        </div>
       </div>
-    </div>
-  );
-}
-
-/* ── L'ASSIETTE, ET LE TRAJET ──────────────────────────────────────────────
- *
- * 🔑 LES DESSINS PARTENT DES EN-TÊTES. Martin : « il faudrait que les dessins
- * la base et l'accompagnement soient en en-tête des colonnes et aillent vers
- * l'assiette ». C'est la bonne idée, et c'est même toute l'idée : une forme qui
- * apparaît dans l'assiette ne dit rien de son origine ; une forme qui VIENT de
- * la colonne 1 dit que c'est la colonne 1 qui remplit l'assiette.
- *
- * ⚠️ LE TRAJET SE MESURE, IL NE S'ÉCRIT PAS. Les en-têtes ne sont pas au même
- * endroit selon la largeur de l'écran — côte à côte sur un ordinateur, l'un
- * sous l'autre sur un téléphone, et plus bas encore si la liste s'allonge.
- * Des décalages écrits à la main seraient justes sur une seule taille de
- * fenêtre. On mesure les deux positions réelles et on en déduit le départ.
- *
- * ⛔ ET SI LA MESURE ÉCHOUE, L'ASSIETTE SE REMPLIT QUAND MÊME : le vol part de
- * zéro, la forme apparaît sur place. On ne perd que le trajet.
- */
-function Composition({ legende }: { legende: string }) {
-  const boite = useRef<HTMLDivElement | null>(null);
-  /* ⛔ ON NE LANCE RIEN AVANT D'AVOIR MESURÉ. L'animation ne joue QU'UNE FOIS :
-   * si elle démarrait au rendu, avant que les positions des en-têtes soient
-   * connues, le premier — et unique — trajet partirait de zéro, et la pièce
-   * apparaîtrait sur place. Il n'y a pas de second tour pour rattraper. */
-  const [pret, setPret] = useState(false);
-
-  useLayoutEffect(() => {
-    const mesurer = () => {
-      const b = boite.current;
-      if (!b) return;
-      for (const quoi of ['base', 'accomp'] as const) {
-        const source = document.querySelector<HTMLElement>(`[data-source="${quoi}"]`);
-        const cible = b.querySelector<HTMLElement>(`[data-cible="${quoi}"]`);
-        const vol = b.querySelector<HTMLElement>(`[data-vol="${quoi}"]`);
-        if (!source || !cible || !vol) continue;
-        const s = source.getBoundingClientRect();
-        const c = cible.getBoundingClientRect();
-        vol.style.setProperty('--dx', `${(s.x + s.width / 2) - (c.x + c.width / 2)}px`);
-        vol.style.setProperty('--dy', `${(s.y + s.height / 2) - (c.y + c.height / 2)}px`);
-      }
-    };
-    mesurer();
-    setPret(true);
-    /* Les polices changent les hauteurs après coup : on remesure quand la page
-       bouge, pour que le trajet reste juste si l'animation n'a pas encore joué
-       et que la pièce posée reste à sa place si elle a déjà joué. */
-    const obs = new ResizeObserver(mesurer);
-    if (boite.current?.parentElement) obs.observe(boite.current.parentElement);
-    window.addEventListener('resize', mesurer);
-    return () => { obs.disconnect(); window.removeEventListener('resize', mesurer); };
-  }, []);
-
-  return (
-    <div ref={boite} data-pret={pret ? 'oui' : undefined}
-      className="relative flex flex-col items-center pt-5 pb-1">
-      <style>{`
-/* 🔴 LE SÉLECTEUR VISAIT À CÔTÉ, ET LE SYMPTÔME RESSEMBLAIT À UNE ERREUR DE
-   CALCUL. J'avais écrit un sélecteur imbriqué : or les pièces ne sont
-   pas DANS le SVG de l'assiette, elles sont à côté, posées par-dessus en HTML
-   (c'est ce qui permet de les mesurer). La règle ne s'appliquait donc jamais,
-   les pièces restaient dans le flux — empilées SOUS l'assiette comme deux
-   miettes tombées à côté — et j'ai d'abord corrigé des coordonnées qui étaient
-   justes. Une position qui ne bouge pas quand on change le chiffre n'est pas
-   une position fausse : c'est une règle qui ne s'applique pas. */
-[data-cible], [data-vol]{ position:absolute }
-/* 🔴 UNE SEULE HORLOGE POUR LES QUATRE PISTES, ET ELLE NE TOURNE QU'UNE FOIS.
-   Première version : les deux pièces partageaient la même animation, décalée de
-   deux secondes par un délai. Elles volaient bien toutes les deux — mesuré —
-   mais leurs cycles ne se recouvraient plus : quand la base repartait pour un
-   tour, l'accompagnement était ENCORE dans l'assiette du tour précédent. À
-   l'œil, on ne voyait donc jamais l'accompagnement arriver, seulement
-   l'assiette déjà servie. Martin : « la base ça fonctionne, pas
-   l'accompagnement, il apparaît juste direct dans l'assiette ».
-   ⚠️ Un décalage se met dans les POURCENTAGES, jamais dans un délai : une même
-   durée, un même départ, et c'est la partition qui fait l'ordre.
-
-   ⛔ ET ÇA S'ARRÊTE UNE FOIS L'ASSIETTE PLEINE. Une boucle qui vide et remplit
-   sans fin finit par dire « ça recommence », pas « composez ». Le geste se
-   montre une fois, et l'assiette reste servie — c'est l'image utile, et c'est
-   celle qu'on veut avoir sous les yeux pendant qu'on lit les deux listes. */
-[data-pret] [data-cible], [data-pret] [data-vol]{ animation-duration: 3.4s; animation-iteration-count: 1; animation-fill-mode: both }
-[data-pret] [data-cible="base"]{ animation-name: pose-base; animation-timing-function: steps(1) }
-[data-pret] [data-cible="accomp"]{ animation-name: pose-accomp; animation-timing-function: steps(1) }
-@keyframes pose-base{ 0%,44%{ opacity:0 } 45%,100%{ opacity:1 } }
-@keyframes pose-accomp{ 0%,89%{ opacity:0 } 90%,100%{ opacity:1 } }
-
-/* La copie qui fait le trajet : elle part de l'en-tête (mesuré) et arrive dans
-   l'assiette, où elle cède la place à la forme posée. */
-[data-vol]{ opacity:0; transform: translate(var(--dx,0px), var(--dy,0px)) }
-[data-pret] [data-vol="base"]{ animation-name: vole-base; animation-timing-function: cubic-bezier(.5,0,.2,1) }
-[data-pret] [data-vol="accomp"]{ animation-name: vole-accomp; animation-timing-function: cubic-bezier(.5,0,.2,1) }
-@keyframes vole-base{
-  0%,8%{ opacity:0; transform: translate(var(--dx,0px), var(--dy,0px)) scale(.9) }
-  14%{ opacity:1; transform: translate(var(--dx,0px), var(--dy,0px)) scale(1) }
-  44%{ opacity:1; transform: translate(0,0) scale(1) }
-  45%,100%{ opacity:0; transform: translate(0,0) scale(1) } }
-@keyframes vole-accomp{
-  0%,52%{ opacity:0; transform: translate(var(--dx,0px), var(--dy,0px)) scale(.9) }
-  58%{ opacity:1; transform: translate(var(--dx,0px), var(--dy,0px)) scale(1) }
-  89%{ opacity:1; transform: translate(0,0) scale(1) }
-  90%,100%{ opacity:0; transform: translate(0,0) scale(1) } }
-
-@media (prefers-reduced-motion: reduce){
-  [data-vol]{ display:none }
-  [data-cible]{ animation:none !important; opacity:1 !important } }
-      `}</style>
-
-      <svg data-assiette viewBox="0 0 120 64" width="188" height="100" aria-hidden
-        style={{ overflow: 'visible' }}>
-        {/* L'assiette : deux cercles, et le creux se voit. */}
-        <ellipse cx="60" cy="40" rx="42" ry="17" fill="#ffffff" stroke="currentColor"
-          className="text-slate-200" strokeWidth="1.4" />
-        <ellipse cx="60" cy="39" rx="32" ry="12" fill="none" stroke="currentColor"
-          className="text-slate-100" strokeWidth="1.2" />
-      </svg>
-
-      {/* Les deux emplacements, posés PAR-DESSUS l'assiette en HTML : c'est ce
-          qui permet de les mesurer et de les viser depuis l'extérieur du SVG. */}
-      {/* ⚠️ LA POSITION SE CALCULE DEPUIS LE CREUX DE L'ASSIETTE, pas au jugé.
-          Le dessin fait 100 px de haut pour un cadre de 64 : le centre de
-          l'assiette (cy = 40) tombe à 40/64 × 100 = 62 px dans le SVG, plus les
-          20 px de marge haute du bloc, soit 82 px. Les pièces se posent autour
-          de cette ligne — premier essai à 52, elles s'empilaient SOUS l'assiette
-          comme deux miettes tombées à côté. */}
-      {/* ⚠️ ET PLUS GRANDES QUE DANS L'EN-TÊTE. À la taille de l'icône, posées
-          au milieu d'une assiette de cent pixels, les deux formes devenaient
-          deux traces : on voyait une assiette vide. Une assiette se remplit. */}
-      <span data-cible="base" style={{ left: 'calc(50% - 52px)', top: 70 }}><DessinBase t={1.6} /></span>
-      <span data-cible="accomp" style={{ left: 'calc(50% + 6px)', top: 66 }}><DessinAccomp t={1.6} /></span>
-      <span data-vol="base" style={{ left: 'calc(50% - 52px)', top: 70 }}><DessinBase t={1.6} /></span>
-      <span data-vol="accomp" style={{ left: 'calc(50% + 6px)', top: 66 }}><DessinAccomp t={1.6} /></span>
-
-      <p className="mt-2 text-[11px] uppercase tracking-widest text-slate-500">{legende}</p>
-    </div>
+    </SousPage>
   );
 }
